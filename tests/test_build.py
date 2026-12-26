@@ -250,6 +250,25 @@ class LintTests(unittest.TestCase):
             build_support.lint_unbalanced_template_markers("'foo<<bar[' + $k + ']>>'\n")
         )
 
+    def test_unbalanced_template_markers_after_a_quoted_apostrophe(self):
+        lint = build_support.lint_unbalanced_template_markers
+        for before in ("""$x = $replace($x, "'", '&#39;')""", """!! Say "it's" here"""):
+            with self.subTest(before=before):
+                self.assertEqual(lint(before + "\n$y = 'a <<b'\n"), [(2, "$y = 'a <<b'")])
+        self.assertEqual(lint('$x = "a <<b"\n'), [(1, '$x = "a <<b"')])
+
+    def test_unbalanced_template_markers_are_found_in_the_whole_mod(self):
+        planted = []
+        lines = []
+        for line in assemble_real_tree().splitlines():
+            lines.append(line)
+            if line.strip() == "end":
+                lines.append("$glqs_planted = 'a <<b'")
+                planted.append(len(lines))
+        self.assertGreater(len(planted), 300)
+        found = build_support.lint_unbalanced_template_markers("\n".join(lines) + "\n")
+        self.assertEqual([lineno for lineno, _ in found], planted)
+
     def test_empty_template_markers(self):
         self.assertEqual(build_support.lint_empty_template_markers("'<<x>>'\n"), [])
         self.assertTrue(build_support.lint_empty_template_markers("'<< >>'\n"))
@@ -450,6 +469,44 @@ for (const causes of ["vgape = 5", "agape = 5", "spanked = 2", "pain['ribs'] = 8
     assert.equal(keyed('pain', 'damage'), 0, causes);
     exec("gs 'pain', 'calc'");
     assert.equal(keyed('pain', 'total'), 0, causes);
+}
+""")
+
+    def test_granted_phone_plans_survive_an_earlier_lapsed_plan(self):
+        self.run_qsp(r"""
+const night = () => exec("day = 13 & daystart = 113 & gs 'internet_mobile', 'check_subscription_actions'");
+for (const plan of ['mobile', 'monthly_calls']) {
+    exec(`killall & day = 12 & daystart = 100 & karta = 0 & gs 'internet_mobile', 'buy_subscription', '${plan}', 1200, 0`);
+    exec("gs 'internet_mobile', 'check_subscription_actions'");
+    assert.equal(keyed('subscription', `${plan}-suspension_day`), 105, plan);
+    night();
+    assert.equal(keyed('subscription', plan), 0, `${plan} should have lapsed`);
+    exec("gt 'mod_GLQS_main', 'lifestyle_menu'");
+    click('Grant Unlimited Phone Plans');
+    night();
+    for (const granted of ['mobile', 'monthly_calls']) assert.equal(keyed('subscription', granted), 1, granted);
+}
+""", extra_locations=("internet_mobile", "_difficulty", "string", "wrap"), extra_code="# homes_properties\n--- homes_properties ---\n")
+
+    def test_clear_arrest_record_is_offered_for_everything_it_clears(self):
+        self.run_qsp(r"""
+const offered = () => { exec("gt 'mod_GLQS_main', 'money_menu'"); return actions.some(action => action.name === 'Clear Arrest Record'); };
+exec('killall');
+assert.equal(offered(), false);
+const counters = ['legal_fine', 'fine_deadline', 'missed_fine_deadlines', 'missed_court_dates', 'arrest_gameover_flag',
+    'shoplift_booked', 'prostitution_booked', 'public_indecency_booked', 'shoplift_booked_pav', 'prostitution_booked_pav'];
+for (const cause of [
+    ...counters.map(key => `policeQW['${key}'] = 1`),
+    "policeQW_courtletter_dates[] = 120 & $policeQW_courtletter_subjects[] = 'fine'",
+    "policeQW_courthearing_dates[] = 120 & $policeQW_courthearing_subjects[] = 'shoplift'",
+]) {
+    exec(`killall & ${cause}`);
+    assert.ok(offered(), cause);
+    click('Clear Arrest Record');
+    for (const key of counters) assert.equal(keyed('policeQW', key), 0, cause);
+    exec("test_left = arrsize('policeQW_courtletter_dates') + arrsize('$policeQW_courtletter_subjects') + arrsize('policeQW_courthearing_dates') + arrsize('$policeQW_courthearing_subjects')");
+    assert.equal(api.readVariable('test_left'), 0, cause);
+    assert.equal(offered(), false, cause);
 }
 """)
 

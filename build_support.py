@@ -85,6 +85,7 @@ JOB_ROW = re.compile(r"\$glqs_jb\[\]\s*=\s*'([^|']+)\|")
 RECURRENT_ROW = re.compile(r"\$glqs_rc\[\]\s*=\s*'([^']*)'")
 STATS_ROW = re.compile(r"\$glqs_st\[\]\s*=\s*'([^']*)'")
 GRADE_ROW = re.compile(r"\$glqs_grade\[\]\s*=\s*'([^|']+)\|")
+ARREST_ROW = re.compile(r"\$glqs_ar\[\]\s*=\s*'([^']*)'")
 PICKER_FILTER_ROW = re.compile(r"\$glqs_pfd\[\]\s*=\s*'((?:[^']|'')*)'")
 OLD_PRESET_KEY_ROW = re.compile(r"\$glqs_old_key\['S_\w+'\]\s*=\s*'S_([^']*)'")
 
@@ -423,6 +424,7 @@ KEYED_TABLES = [
     (CONSUMABLE_ROW, 3, "mc_inventory['{}']"),
     (GRADE_ROW, 0, "class['school_{}_grade']"),
     (RECURRENT_ROW, 1, "cheatVars['{}']"),
+    (ARREST_ROW, 0, "policeQW['{}']"),
 ]
 
 
@@ -585,23 +587,22 @@ def lint_non_ascii(text):
 
 
 def lint_unbalanced_template_markers(text):
-    """<< >> template markers must open and close inside the same single-quoted
-    string literal -- they cannot span a '+' concatenation. Both compile fine
+    """<< >> template markers must open and close inside the same string
+    literal -- they cannot span a '+' concatenation. Both compile fine
     with qsp-cli (which never executes the code) and only fail in-game with
-    a 'Bracket not found' error. This scans every single-quoted literal in the
-    whole file (respecting QSP's '' escape), not line-by-line -- a literal
-    that itself spans multiple physical lines has no complete match on either
-    of its lines individually, so a per-line scan silently misses it. Flags
-    any literal where << and >> counts don't match, reporting the line the
-    literal starts on."""
+    a 'Bracket not found' error. This scans every literal in the whole file,
+    not line-by-line -- a literal that itself spans multiple physical lines
+    has no complete match on either of its lines individually, so a per-line
+    scan silently misses it. Flags any literal where << and >> counts don't
+    match, reporting the line the literal starts on. Both quote types have to
+    be read together: an apostrophe inside a double-quoted literal, as in
+    html_escape, would otherwise turn every later literal inside out."""
     lines = text.splitlines()
-    problems = []
-    for m in re.finditer(r"'(?:[^']|'')*'", text):
-        literal = m.group(0)
-        if literal.count("<<") != literal.count(">>"):
-            lineno = line_number(text, m.start())
-            problems.append((lineno, lines[lineno - 1]))
-    return problems
+    return [
+        (lineno, lines[lineno - 1])
+        for literal, lineno in qsp_variables.string_literals(text)
+        if literal.count("<<") != literal.count(">>")
+    ]
 
 
 def lint_empty_template_markers(text):
