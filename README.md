@@ -76,7 +76,7 @@ preset GLQS cannot read stays in its slot.
 > and working on its own first - GLQS has nothing to load into by
 > itself and cannot be played individually.
 >
-> GLQS 0.41.0 needs **Girl Life 0.9.9.6**. That update renamed most of the
+> GLQS 0.41.0 and newer need **Girl Life 0.9.9.6**. That update renamed most of the
 > values GLQS changes, so for Girl Life 0.9.9.2 use
 > [GLQS 0.40.0](https://github.com/xBandaku/GLQS/releases/tag/v0.40.0) instead.
 

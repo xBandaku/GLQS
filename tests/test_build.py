@@ -250,6 +250,25 @@ class LintTests(unittest.TestCase):
             build_support.lint_unbalanced_template_markers("'foo<<bar[' + $k + ']>>'\n")
         )
 
+    def test_unbalanced_template_markers_after_a_quoted_apostrophe(self):
+        lint = build_support.lint_unbalanced_template_markers
+        for before in ("""$x = $replace($x, "'", '&#39;')""", """!! Say "it's" here"""):
+            with self.subTest(before=before):
+                self.assertEqual(lint(before + "\n$y = 'a <<b'\n"), [(2, "$y = 'a <<b'")])
+        self.assertEqual(lint('$x = "a <<b"\n'), [(1, '$x = "a <<b"')])
+
+    def test_unbalanced_template_markers_are_found_in_the_whole_mod(self):
+        planted = []
+        lines = []
+        for line in assemble_real_tree().splitlines():
+            lines.append(line)
+            if line.strip() == "end":
+                lines.append("$glqs_planted = 'a <<b'")
+                planted.append(len(lines))
+        self.assertGreater(len(planted), 300)
+        found = build_support.lint_unbalanced_template_markers("\n".join(lines) + "\n")
+        self.assertEqual([lineno for lineno, _ in found], planted)
+
     def test_empty_template_markers(self):
         self.assertEqual(build_support.lint_empty_template_markers("'<<x>>'\n"), [])
         self.assertTrue(build_support.lint_empty_template_markers("'<< >>'\n"))
@@ -353,7 +372,10 @@ test_washes += 1
 --- washer ---
 `;
 const real = gameFiles.map(file => fs.readFileSync(file, 'utf8')).join('\n');
-const binary = writeQsp(readQsps(fixtures + extraCode + fs.readFileSync(source, 'utf8') + real));
+// A test that asks for the real location gets it in place of the stub.
+const given = new Set(gameFiles.map(file => path.basename(file, '.qsrc')));
+const stubs = fixtures.split(/^(?=# )/m).filter(stub => !given.has(stub.match(/^# (\S+)/)[1])).join('');
+const binary = writeQsp(readQsps(stubs + extraCode + fs.readFileSync(source, 'utf8') + real));
 const wasm = fs.readFileSync(pkg('wasm-engine', 'qsp-engine.wasm'));
 const api = await initQspEngine(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
 let actions = [];
@@ -450,6 +472,65 @@ for (const causes of ["vgape = 5", "agape = 5", "spanked = 2", "pain['ribs'] = 8
     assert.equal(keyed('pain', 'damage'), 0, causes);
     exec("gs 'pain', 'calc'");
     assert.equal(keyed('pain', 'total'), 0, causes);
+}
+""")
+
+    def test_granted_phone_plans_survive_an_earlier_lapsed_plan(self):
+        self.run_qsp(r"""
+const night = () => exec("day = 13 & daystart = 113 & gs 'internet_mobile', 'check_subscription_actions'");
+for (const plan of ['mobile', 'monthly_calls']) {
+    exec(`killall & day = 12 & daystart = 100 & karta = 0 & gs 'internet_mobile', 'buy_subscription', '${plan}', 1200, 0`);
+    exec("gs 'internet_mobile', 'check_subscription_actions'");
+    assert.equal(keyed('subscription', `${plan}-suspension_day`), 105, plan);
+    night();
+    assert.equal(keyed('subscription', plan), 0, `${plan} should have lapsed`);
+    exec("gt 'mod_GLQS_main', 'lifestyle_menu'");
+    click('Grant Unlimited Phone Plans');
+    night();
+    for (const granted of ['mobile', 'monthly_calls']) assert.equal(keyed('subscription', granted), 1, granted);
+}
+""", extra_locations=("internet_mobile", "_difficulty", "string", "wrap"), extra_code="# homes_properties\n--- homes_properties ---\n")
+
+    def test_clear_addiction_ends_nicotine_addiction(self):
+        self.run_qsp(r"""
+const shown = () => { exec("killvar 'test_status' & gs 'drugs', 'compute_stat_display'"); return ['drug_cig_addict', 'drug_cig_withdraw'].filter(key => keyed('test_status', key)); };
+const days = count => { for (let hour = 0; hour < count * 24; hour++) exec("gs 'drugs', 'cigarette_hourly_events'"); };
+exec("killall & totminut = 100 & drugVars['cigarettes_used'] = 30 & drugVars['cigarettes_ever'] = 200");
+assert.deepEqual(shown(), ['drug_cig_addict']);
+days(2);
+assert.deepEqual(shown(), ['drug_cig_withdraw']);
+exec("gt 'mod_GLQS_main', 'recurrent'");
+click('Clear Addiction Levels');
+assert.deepEqual(shown(), []);
+days(2);
+assert.equal(keyed('drugVars', 'cigarettes_need'), 0);
+assert.deepEqual(shown(), []);
+""", extra_locations=("drugs",), extra_code="""# mood
+--- mood ---
+# stat_display_compute
+if $ARGS[0] = 'queue_msg': test_status[$ARGS[1]] = 1
+--- stat_display_compute ---
+""")
+
+    def test_clear_arrest_record_is_offered_for_everything_it_clears(self):
+        self.run_qsp(r"""
+const offered = () => { exec("gt 'mod_GLQS_main', 'money_menu'"); return actions.some(action => action.name === 'Clear Arrest Record'); };
+exec('killall');
+assert.equal(offered(), false);
+const counters = ['legal_fine', 'fine_deadline', 'missed_fine_deadlines', 'missed_court_dates', 'arrest_gameover_flag',
+    'shoplift_booked', 'prostitution_booked', 'public_indecency_booked', 'shoplift_booked_pav', 'prostitution_booked_pav'];
+for (const cause of [
+    ...counters.map(key => `policeQW['${key}'] = 1`),
+    "policeQW_courtletter_dates[] = 120 & $policeQW_courtletter_subjects[] = 'fine'",
+    "policeQW_courthearing_dates[] = 120 & $policeQW_courthearing_subjects[] = 'shoplift'",
+]) {
+    exec(`killall & ${cause}`);
+    assert.ok(offered(), cause);
+    click('Clear Arrest Record');
+    for (const key of counters) assert.equal(keyed('policeQW', key), 0, cause);
+    exec("test_left = arrsize('policeQW_courtletter_dates') + arrsize('$policeQW_courtletter_subjects') + arrsize('policeQW_courthearing_dates') + arrsize('$policeQW_courthearing_subjects')");
+    assert.equal(api.readVariable('test_left'), 0, cause);
+    assert.equal(offered(), false, cause);
 }
 """)
 

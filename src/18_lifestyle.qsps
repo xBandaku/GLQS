@@ -74,10 +74,14 @@ if $ARGS[0] = 'lifestyle_menu':
 		!! one ever ran) would cost nothing, and date 0 matches the built-in
 		!! free plans own never-expires convention (internet_mobile.qsrc),
 		!! so check_subscription_actions never even tries to renew these.
+		!! buy_subscription keeps the suspension day of an earlier plan that
+		!! lapsed, and the nightly check would halt the new plan because of it.
 		gs 'internet_mobile', 'buy_subscription', 'mobile', 0, 0
 		subscription['mobile-date'] = 0
+		subscription['mobile-suspension_day'] = 0
 		gs 'internet_mobile', 'buy_subscription', 'monthly_calls', 0, 0
 		subscription['monthly_calls-date'] = 0
+		subscription['monthly_calls-suspension_day'] = 0
 		gt 'mod_GLQS_main', 'lifestyle_menu'
 	end
 

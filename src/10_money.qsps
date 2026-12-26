@@ -49,33 +49,66 @@ if $ARGS[0] = 'money_menu':
 		act 'Give Custom Bank Amount': gs 'mod_GLQS_main', 'money_custom', 'bank' & gt 'mod_GLQS_main', 'money_menu'
 	end
 
-	if policeQW['legal_fine'] > 0 or policeQW['missed_court_dates'] > 0 or policeQW['missed_fine_deadlines'] > 0 or policeQW['arrest_gameover_flag'] > 0:
+	if func('mod_GLQS_main', 'arrest_pending'):
 		act 'Clear Arrest Record':
-			!! Direct writes, not a money debt_pay call - that spends real
-			!! cash, which defeats the point of a cheat. Also covers the
-			!! second, separate pav_station arrest tracker and the pending
-			!! court-date/hearing arrays - clearing legal_fine alone leaves
-			!! those live and the cycle re-triggers itself the next day
-			!! (cikl.qsrc re-derives missed_court_dates/missed_fine_deadlines
-			!! from them).
-			policeQW['legal_fine'] = 0
-			policeQW['fine_deadline'] = 0
-			policeQW['missed_fine_deadlines'] = 0
-			policeQW['missed_court_dates'] = 0
-			policeQW['arrest_gameover_flag'] = 0
-			policeQW['shoplift_booked'] = 0
-			policeQW['prostitution_booked'] = 0
-			policeQW['shoplift_booked_pav'] = 0
-			policeQW['prostitution_booked_pav'] = 0
-			killvar 'policeQW_courtletter_dates'
-			killvar '$policeQW_courtletter_subjects'
-			killvar 'policeQW_courthearing_dates'
-			killvar '$policeQW_courthearing_subjects'
+			gs 'mod_GLQS_main', 'arrest_clear'
 			gt 'mod_GLQS_main', 'money_menu'
 		end
 	end
 
 	act 'Return to Top Menu': gt 'mod_GLQS_main', 'start'
+end
+
+if $ARGS[0] = 'arrest_data':
+	!! Every policeQW counter that Clear Arrest Record resets. The action is
+	!! offered when any of them is set, so both read this one list. The pav
+	!! entries are the separate arrest tracker of the Pavlovsk train station.
+	killvar '$glqs_ar'
+	$glqs_ar[] = 'legal_fine'
+	$glqs_ar[] = 'fine_deadline'
+	$glqs_ar[] = 'missed_fine_deadlines'
+	$glqs_ar[] = 'missed_court_dates'
+	$glqs_ar[] = 'arrest_gameover_flag'
+	$glqs_ar[] = 'shoplift_booked'
+	$glqs_ar[] = 'prostitution_booked'
+	$glqs_ar[] = 'public_indecency_booked'
+	$glqs_ar[] = 'shoplift_booked_pav'
+	$glqs_ar[] = 'prostitution_booked_pav'
+end
+
+if $ARGS[0] = 'arrest_pending':
+	result = iif(arrsize('policeQW_courtletter_dates') > 0 or arrsize('policeQW_courthearing_dates') > 0, 1, 0)
+	gs 'mod_GLQS_main', 'arrest_data'
+	glqs_ar_i = 0
+	:glqs_arrest_pending_loop
+	if glqs_ar_i < arrsize('$glqs_ar'):
+		if policeQW[$glqs_ar[glqs_ar_i]] > 0: result = 1
+		glqs_ar_i += 1
+		jump 'glqs_arrest_pending_loop'
+	end
+	killvar 'glqs_ar_i'
+	killvar '$glqs_ar'
+end
+
+if $ARGS[0] = 'arrest_clear':
+	!! Direct writes, not a money debt_pay call - that spends real cash, which
+	!! defeats the point of a cheat. The pending letters and hearings have to
+	!! go too: cikl.qsrc derives missed_court_dates and missed_fine_deadlines
+	!! from them, so the cycle would start again the next day.
+	gs 'mod_GLQS_main', 'arrest_data'
+	glqs_ar_i = 0
+	:glqs_arrest_clear_loop
+	if glqs_ar_i < arrsize('$glqs_ar'):
+		policeQW[$glqs_ar[glqs_ar_i]] = 0
+		glqs_ar_i += 1
+		jump 'glqs_arrest_clear_loop'
+	end
+	killvar 'glqs_ar_i'
+	killvar '$glqs_ar'
+	killvar 'policeQW_courtletter_dates'
+	killvar '$policeQW_courtletter_subjects'
+	killvar 'policeQW_courthearing_dates'
+	killvar '$policeQW_courthearing_subjects'
 end
 
 if $ARGS[0] = 'money_custom':

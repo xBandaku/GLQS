@@ -99,6 +99,11 @@ def _tokens(code):
     return found
 
 
+def string_literals(code):
+    """Each quoted literal outside comments, with the line it starts on."""
+    return [(value, line) for kind, value, line in _tokens(code) if kind == "string"]
+
+
 def _literal(value):
     quote = value[0]
     return value[1:-1].replace(quote * 2, quote)
