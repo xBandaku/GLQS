@@ -133,6 +133,7 @@ if $ARGS[0] = 'clear_addiction':
 	drugVars['heroin_need'] = 0
 	drugVars['heroin_hours_addicted'] = 0
 	drugVars['heroin_taper'] = 0
+	drugVars['cigarettes_used'] = 0
 	drugVars['cigarettes_need'] = 0
 	drugVars['amphetamine_used'] = 0
 	drugVars['amphetamine_withdrawl'] = 0

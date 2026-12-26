@@ -372,7 +372,10 @@ test_washes += 1
 --- washer ---
 `;
 const real = gameFiles.map(file => fs.readFileSync(file, 'utf8')).join('\n');
-const binary = writeQsp(readQsps(fixtures + extraCode + fs.readFileSync(source, 'utf8') + real));
+// A test that asks for the real location gets it in place of the stub.
+const given = new Set(gameFiles.map(file => path.basename(file, '.qsrc')));
+const stubs = fixtures.split(/^(?=# )/m).filter(stub => !given.has(stub.match(/^# (\S+)/)[1])).join('');
+const binary = writeQsp(readQsps(stubs + extraCode + fs.readFileSync(source, 'utf8') + real));
 const wasm = fs.readFileSync(pkg('wasm-engine', 'qsp-engine.wasm'));
 const api = await initQspEngine(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
 let actions = [];
@@ -487,6 +490,27 @@ for (const plan of ['mobile', 'monthly_calls']) {
     for (const granted of ['mobile', 'monthly_calls']) assert.equal(keyed('subscription', granted), 1, granted);
 }
 """, extra_locations=("internet_mobile", "_difficulty", "string", "wrap"), extra_code="# homes_properties\n--- homes_properties ---\n")
+
+    def test_clear_addiction_ends_nicotine_addiction(self):
+        self.run_qsp(r"""
+const shown = () => { exec("killvar 'test_status' & gs 'drugs', 'compute_stat_display'"); return ['drug_cig_addict', 'drug_cig_withdraw'].filter(key => keyed('test_status', key)); };
+const days = count => { for (let hour = 0; hour < count * 24; hour++) exec("gs 'drugs', 'cigarette_hourly_events'"); };
+exec("killall & totminut = 100 & drugVars['cigarettes_used'] = 30 & drugVars['cigarettes_ever'] = 200");
+assert.deepEqual(shown(), ['drug_cig_addict']);
+days(2);
+assert.deepEqual(shown(), ['drug_cig_withdraw']);
+exec("gt 'mod_GLQS_main', 'recurrent'");
+click('Clear Addiction Levels');
+assert.deepEqual(shown(), []);
+days(2);
+assert.equal(keyed('drugVars', 'cigarettes_need'), 0);
+assert.deepEqual(shown(), []);
+""", extra_locations=("drugs",), extra_code="""# mood
+--- mood ---
+# stat_display_compute
+if $ARGS[0] = 'queue_msg': test_status[$ARGS[1]] = 1
+--- stat_display_compute ---
+""")
 
     def test_clear_arrest_record_is_offered_for_everything_it_clears(self):
         self.run_qsp(r"""

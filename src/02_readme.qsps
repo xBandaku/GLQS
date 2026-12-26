@@ -4,6 +4,7 @@ cla
 '<b>Version 0.41.1 - Current</b>'
 '- Fixed: Grant Unlimited Phone Plans lasts even if an earlier mobile or calls plan was halted for a declined payment. The game used to cancel the new plan at its next nightly check.'
 '- Fixed: Clear Arrest Record is offered whenever there is something to clear, including when only bookings, court letters or hearings are pending. It now also clears public indecency bookings.'
+'- Fixed: Clear Addiction Levels also ends nicotine addiction. It used to reset only the craving, which came back within hours.'
 '- Changed: The build check for unbalanced template markers covers the whole mod. It used to lose its place after the first apostrophe inside a double-quoted string.'
 '<b>Version 0.41.0</b>'
 '- Changed: GLQS now needs Girl Life 0.9.9.6, which renamed most skills, attributes and health variables. Girl Life 0.9.9.2 is no longer supported; stay on GLQS 0.40.0 for it.'
