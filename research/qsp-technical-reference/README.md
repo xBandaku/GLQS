@@ -6,6 +6,8 @@ The shared library was carried over from the GLSS research dated 2026-10-14. Its
 
 Girl Life must run on QSP 5.7.0 and on 5.8 to 5.9.2 players, so most pages describe both behaviors side by side.
 
+**These pages predate Girl Life 0.9.9.6.** They were checked against commit `83b164f` (0.9.9.2). GLQS 0.41.0 targets 0.9.9.6, which needs QSP 5.9.5 or newer, moved the locations into subfolders and renamed most skill and health variables, `$locclass` among them. The engine and language pages still hold. For Girl Life names, paths and line numbers, read the source at the pin in [AGENTS.md](../../AGENTS.md).
+
 ## Where to start
 
 | If you want to | Read |

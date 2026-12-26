@@ -21,7 +21,8 @@ for QSP, Girl Life and GLQS findings. The shared research came from GLSS on
   ```
 
   Runtime tests skip when Node, the optional engine packages or the pinned
-  reference are absent. They do not cover full-game saves or QSP 5.7.
+  reference are absent. Set `GLQS_REQUIRE_REFERENCE=1`, as CI does, to make
+  the tests and the build fail instead. They do not cover full-game saves.
 - Compile with `python build.py` after making `@qsp/cli@1.0.5` available as
   `qsp-cli`. The local ignored installation can be used in PowerShell with:
 
@@ -68,11 +69,20 @@ for QSP, Girl Life and GLQS findings. The shared research came from GLSS on
 
 ## Upstream reference
 
-Treat `reference/nightly/` as read-only. It is ignored and pinned to
-`83b164f64224f1ba88fd409469c1a9379ad34f86`, not an automatic latest checkout
+Treat `reference/nightly/` as read-only. It is ignored and pinned to Girl
+Life 0.9.9.6, the only version GLQS supports, at
+`e979c25c5568b55879b3cbfe74bc769c913c9605`, not an automatic latest checkout
 or a verified match for an installed game. Check it before using a base-game
-variable, array key, handler or hook; never guess those names. Its presence
-enables the job ID and recurrent-handler checks against upstream. Do not use
+variable, array key, handler or hook; never guess those names. Locations sit in
+subfolders of `locations/`, so find a file by name, not by path. Its presence
+enables the job ID, recurrent-handler and game variable checks against
+upstream. The variable check fails the build for any variable the game does not
+assign. Give GLQS's own variables the `glqs_` prefix. The short lists beside
+`validate_game_variables` in `build_support.py` are for names that cannot have
+it, not for silencing the check.
+
+To move the pin, change `REFERENCE_COMMIT` and the commit in the workflow,
+this file, `CLAUDE.md` and `REQUIREMENTS.md`; a test compares them. Do not use
 v0.36.1 as a working reference: it is the release where every clothing grant
 wrote to index 0.
 

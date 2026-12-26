@@ -41,8 +41,9 @@ compiler and runtime test installation.
 - The build-contract tests cover static assembly assumptions. Optional QSP 5.9.5
   engine tests cover relationship transitions, pain clearing and consumable
   restocking. They use real upstream relationship and pain code with isolated
-  rendering, NPC and phone services. Full-save behavior and QSP 5.7 still need
-  in-game checks.
+  rendering, NPC and phone services. Full-save behavior still needs in-game
+  checks. Girl Life 0.9.9.6 refuses players older than QSP 5.9.5, so older
+  engines no longer matter here.
 - `python -m unittest discover -s tests -v` runs build-contract tests without
   requiring the QSP compiler. These cover fragment wrappers, route references,
   generated navigation actions, the recurrent data table, every lint rule, and
@@ -52,7 +53,8 @@ compiler and runtime test installation.
   run `npm install --prefix build/tooling @qsp/converters@1.0.1 @qsp/wasm-engine@1.6.1 --no-audit --no-fund`.
   The same unittest command then runs them through Node. They report a skip when
   Node, either package or the required upstream files are absent. CI installs the
-  packages and fetches the pinned reference before testing.
+  packages, fetches the pinned reference and sets `GLQS_REQUIRE_REFERENCE=1`,
+  which turns every such skip, in the tests and in the build, into a failure.
 - Recurrent Cheats: `'recurrent_data'` in `08_recurrent_data.qsps` holds one
   `role|key|arg|label` row per toggle, and both the on-screen table and
   Enable/Disable All (`'recurrent_set'`) loop over it, so the two cannot
@@ -117,7 +119,7 @@ at runtime, so almost everything lives inside **one shared QSP location**,
   with "... table is empty" if they disagree).
 - Two shared routes in `04_main_menu.qsps` are called by nearly every screen:
   `'navbar'` renders the quick-nav bar, and `'screen_head'` is the five-line
-  opener (`menu_off`/`usehtml`/`$location_type`/`gs 'stat'`/`gs 'themes'`).
+  opener (`menu_off`/`usehtml`/`setloctype`/`gs 'stat'`/`gs 'themes'`).
   `'screen_head'` deliberately does not print the title or call `'navbar'` -
   those vary per screen and nested sub-screens get no navbar at all.
 - **`$ARGS` is local to each `gs`/`gt` call** - a nested `gs` does not
@@ -135,7 +137,7 @@ at runtime, so almost everything lives inside **one shared QSP location**,
   `mod_system.qsrc` - not just the bedroom, though the hook fires on every
   real `gt` location, the link itself only renders in the player's own
   room: the current home bedroom (`func('homes_properties',
-  'is_current_home', $curloc)` plus `$locclass = 'bedr'`), the uni dorm
+  'is_current_home', $curloc)` plus `$location_type['class'] = 'bedroom'`), the uni dorm
   room, or the therapist hotel room - also skipped during character
   creation and the game's own scripted events.
 - GLQS has three entry points: that room link, an "Open GLQS" link the same
@@ -169,6 +171,18 @@ at runtime, so almost everything lives inside **one shared QSP location**,
   handler exists in `cheatmenu_din.qsrc`; without it, duplicate and malformed
   IDs and rows are still rejected. Route coverage recognises `gt`, `gs`,
   `func` and `$func` calls into `mod_GLQS_main`.
+- **Game variable check:** with the reference present,
+  `validate_game_variables()` reads every variable the assembled mod uses,
+  including those inside `<<...>>`, `exec:` links and the data tables, and
+  compares them with the names and keys the game source assigns.
+  `qsp_variables.py` does the reading. It exists because QSP reads an unknown
+  variable as 0 without an error, so the 0.9.9.6 renames turned most cheats
+  into silent no-ops. GLQS's own variables start with `glqs_`, and one that is
+  read but never assigned also fails. `OWN_KEYS`, `OWN_NAMES` and
+  `MOD_INTERFACE` hold the few names that cannot have the prefix, and an entry
+  that stops being needed fails the build. Two limits: a key built at run time
+  (fame regions, NPC ids) is only checked by its array name, and a variable that
+  keeps its name but changes its meaning passes, so read the game source too.
 
 ## Value editors, favorites and presets
 
@@ -190,7 +204,15 @@ signature of the ordered metadata layout and fixed preset fields. Compact
 exports include that signature and use numbered parts with 100-character
 payloads to fit native and wasm input limits. Reordering fields changes the
 signature; cosmetic stat labels do not. Import rejects incompatible layouts,
-bad values, duplicate keys and out-of-order parts. The runtime suite exercises
+bad values, duplicate keys and out-of-order parts.
+
+Presets saved by GLQS 0.40.0 use the skill names from before Girl Life 0.9.9.6.
+`'preset_old_keys'` maps them when a preset is read, and `'preset_unpack'` also
+accepts the 0.40.0 signature because those exports list the same fields in the
+same order. If a later change adds, removes or reorders fields, that shortcut
+breaks and the fixture test in `tests/` fails; map the old positions then
+rather than dropping the old signature. A slot that cannot be read is reported
+and left as it is, never overwritten. The runtime suite exercises
 export/import, partial application, cancellation and save/reload in an isolated
 game. Existing full-game saves have not been tested.
 
@@ -281,17 +303,18 @@ reasoning is worth knowing when lint flags them:
   a real template marker and fails with a plain "Syntax error". Describe the syntax
   in words instead of typing literal angle brackets in any live QSP string.
 
-## Setting base-game stats: many `pcs_*` values are derived, not stored
+## Setting base-game stats: `skill[...]` values are derived, not stored
 
 `stat_sklattrib_lvlset.qsrc` (run by every single `gs 'stat'` pass) recomputes a
-long list of `pcs_*` variables from their `*_lvl` counterparts plus attributes —
-e.g. `pcs_vball_block/rec/serve/set/spike` are all derived from `vball_lvl` and
-attribute values. Writing such a variable directly compiles and even displays
+long list of `skill[...]` values from their `skill_lvl[...]` counterparts plus attributes;
+e.g. `skill['volleyball_block']` and the other four `volleyball_*` values are all derived from
+`skill_lvl['volleyball']` and attribute values. Before Girl Life 0.9.9.6 these were
+separate `pcs_*` and `*_lvl` variables. Writing such a variable directly compiles and even displays
 fine, but the next `gs 'stat'` (which every GLQS menu itself runs) silently
 overwrites it, so the write does nothing. This shipped as dead code once: five
 direct `pcs_vball_*` writes sat in `07_stats_actions.qsps` (now part of `07_stats_menu.qsps`) across many releases until
-the v0.34.4 reference audit caught them. Before assigning any `pcs_*` variable
-directly, grep `reference/nightly/locations/stat_sklattrib_lvlset.qsrc` for it —
+the v0.34.4 reference audit caught them. Before assigning any `skill[...]` or `pcs_*` variable
+directly, grep `stat_sklattrib_lvlset.qsrc` (in `reference/nightly/locations/_engine/progression/`) for it:
 if it's assigned there, set the underlying skill/attribute via
 `gs 'shortgs', 'setStat', '<name>', <value>` instead (or skip it entirely:
 derived values follow automatically once their inputs are maxed).
@@ -315,9 +338,10 @@ source for how the screen is invoked.
 ## Reference: the base game's own source
 
 `reference/` is ignored and holds upstream source from
-<https://gitlab.com/kevinsmartstfg/girl-life>. On 2026-10-14,
-`reference/nightly/` is a detached checkout pinned to
-`83b164f64224f1ba88fd409469c1a9379ad34f86` (2026-10-09). The directory name
+<https://gitlab.com/kevinsmartstfg/girl-life>. `reference/nightly/` is a
+detached checkout pinned to
+`e979c25c5568b55879b3cbfe74bc769c913c9605`, which is Girl Life 0.9.9.6,
+the only version GLQS supports since 0.41.0. The directory name
 is historical: this checkout does not automatically follow `master` or establish
 which source revision an installed game uses. `reference/0.9.8.3/` is absent.
 Treat the reference as read-only and use the pinned checkout for reproducible
@@ -334,10 +358,12 @@ engine and Girl Life reference was carried over from GLSS research dated
 `02_readme.qsps`'s changelog (grades, attributes, consumables) were guessed
 variable names that turned out wrong. Confirming against the real source before
 writing a `src/` fragment avoids that cycle. E.g. `grep -rn "pav_.*_contribution"
-reference/nightly/locations/fame.qsrc` to check the fame-spread system, `cat
-reference/nightly/locations/homes_properties.qsrc` for the property system, or
-search for an item's in-game display string across `reference/nightly/locations/*.qsrc`
-to find its `mc_inventory[...]` key.
+reference/nightly/locations --include=fame.qsrc` to check the fame-spread system, or
+search for an item's in-game display string across `reference/nightly/locations`
+to find its `mc_inventory[...]` key. Since 0.9.9.6 the game keeps its locations
+in subfolders, so search recursively or use `find ... -name homes_properties.qsrc`.
+Location names are still unique, and `build_support.reference_source(name)`
+looks one up by name.
 
 Check the active pin with `git -C reference/nightly rev-parse HEAD`.
 When a task requires another upstream revision, choose and record that revision

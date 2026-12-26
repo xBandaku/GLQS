@@ -1,4 +1,5 @@
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -10,6 +11,18 @@ from unittest import mock
 
 import build
 import build_support
+
+
+# One preset captured by GLQS 0.40.0 in Girl Life 0.9.9.2, as its slot and as its
+# export parts. Skills and stacks all differ, so values that shift are visible.
+OLD_PRESET = Path(__file__).parent / "fixtures" / "preset-0.40.0.json"
+
+
+def skip_unless_required(reason):
+    """Skip locally, but fail where GLQS_REQUIRE_REFERENCE says nothing may skip."""
+    if build_support.REQUIRE_REFERENCE:
+        raise AssertionError(reason)
+    raise unittest.SkipTest(reason)
 
 
 def assemble_real_tree():
@@ -97,8 +110,8 @@ class BuildValidationTests(unittest.TestCase):
             text = read_text(path, *args, **kwargs)
             if path.name == '07_stats_data.qsps':
                 rows = text.splitlines()
-                first = next(i for i, row in enumerate(rows) if '|stren|' in row)
-                second = next(i for i, row in enumerate(rows) if '|agil|' in row)
+                first = next(i for i, row in enumerate(rows) if '|strength|' in row)
+                second = next(i for i, row in enumerate(rows) if '|agility|' in row)
                 rows[first], rows[second] = rows[second], rows[first]
                 return '\n'.join(rows)
             return text
@@ -167,11 +180,12 @@ class BuildValidationTests(unittest.TestCase):
             build_support.validate_consumable_metadata(row("stack", "razor") + row("single", "razor"))
 
     def test_job_ids_match_reference_source(self):
-        if not build_support.REFERENCE_JOBS_LIST.exists():
-            self.skipTest("nightly reference source not present")
+        jobs = build_support.reference_source("jobs_list")
+        if jobs is None:
+            skip_unless_required("No game source in reference/nightly")
         build_support.validate_job_ids(
             (build_support.SRC_DIR / build_support.JOBS_DATA_FILE).read_text(encoding="utf-8"),
-            build_support.REFERENCE_JOBS_LIST.read_text(encoding="utf-8"),
+            jobs,
         )
 
     def test_job_ids_reject_mismatch(self):
@@ -180,6 +194,44 @@ class BuildValidationTests(unittest.TestCase):
                 "$glqs_jb[] = 'city_office_secretary|Office Secretary'\n",
                 "if $ARGS[0] = 'city_office_cleaner':\nend\n",
             )
+
+
+class ReferenceTests(unittest.TestCase):
+    def test_every_file_names_the_same_pin(self):
+        root = Path(__file__).parent.parent
+        for name in (".github/workflows/build.yml", "AGENTS.md", "CLAUDE.md", "REQUIREMENTS.md"):
+            with self.subTest(name=name):
+                commits = set(re.findall(r"\b[0-9a-f]{40}\b", (root / name).read_text(encoding="utf-8")))
+                self.assertEqual(commits, {build_support.REFERENCE_COMMIT})
+
+    def test_locations_are_found_in_any_subfolder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for path in ("locations/top.qsrc", "locations/a/b/deep.qsrc"):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text(f"# {path}\n", encoding="utf-8")
+            with mock.patch.object(build_support, "REFERENCE_ROOT", root):
+                self.assertIn("deep.qsrc", build_support.reference_source("deep"))
+                self.assertIn("top.qsrc", build_support.reference_source("top"))
+                self.assertIsNone(build_support.reference_source("absent"))
+
+    def test_a_required_reference_cannot_be_missing(self):
+        text = assemble_real_tree()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(
+            build_support, REFERENCE_ROOT=Path(tmp), REQUIRE_REFERENCE=True
+        ):
+            with self.assertRaisesRegex(ValueError, "No game source"):
+                build_support.validate_assembled(text)
+            with self.assertRaises(AssertionError):
+                skip_unless_required("missing")
+
+    def test_a_missing_reference_is_reported_when_optional(self):
+        text = assemble_real_tree()
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(
+            build_support, REFERENCE_ROOT=Path(tmp), REQUIRE_REFERENCE=False
+        ), redirect_stdout(io.StringIO()) as out:
+            build_support.validate_assembled(text)
+        self.assertIn("Game variable check skipped", out.getvalue())
 
 
 class LintTests(unittest.TestCase):
@@ -242,22 +294,25 @@ class LintTests(unittest.TestCase):
 
 
 class QspRuntimeTests(unittest.TestCase):
+    GAME_LOCATIONS = (
+        "lover", "pain", "math", "shortgs", "money", "cheatmenu_din", "core_library", "mod_system",
+    )
+
     @classmethod
     def setUpClass(cls):
         cls.modules = build_support.BUILD_DIR / "tooling" / "node_modules"
         engine = cls.modules / "@qsp" / "wasm-engine" / "dist" / "wasm-engine.modern.js"
         converters = cls.modules / "@qsp" / "converters" / "dist" / "index.modern.js"
         if not shutil.which("node") or not engine.exists() or not converters.exists():
-            raise unittest.SkipTest("QSP runtime tests need Node, @qsp/wasm-engine and @qsp/converters in build/tooling")
-        for name in ("lover", "pain", "math", "shortgs", "money", "cheatmenu_din", "core_library"):
-            if not (build_support.REFERENCE_LOCATIONS / f"{name}.qsrc").exists():
-                raise unittest.SkipTest("QSP runtime tests need the pinned nightly reference")
+            skip_unless_required("QSP runtime tests need Node, @qsp/wasm-engine and @qsp/converters in build/tooling")
+        if not build_support.reference_files(build_support.REFERENCE_ROOT):
+            skip_unless_required("QSP runtime tests need the pinned game source in reference/nightly")
         cls.temp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temp.cleanup)
         cls.source = Path(cls.temp.name) / "GLQS.qsps"
         cls.source.write_text(assemble_real_tree(), encoding="utf-8")
 
-    def run_qsp(self, assertions, extra_locations=()):
+    def run_qsp(self, assertions, extra_locations=(), extra_code=""):
         # Keep relationship bookkeeping and pain formulas real; isolate NPC
         # descriptions, phone schedules and rendering from the full game.
         harness = r"""
@@ -265,7 +320,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-const [source, modules, upstream, extraLocations] = process.argv.slice(1);
+const [source, modules, fixture, extraCode, ...gameFiles] = process.argv.slice(1);
+const oldPreset = JSON.parse(fs.readFileSync(fixture, 'utf8'));
 const pkg = (name, file) => path.join(modules, '@qsp', name, 'dist', file);
 const { initQspEngine } = await import(pathToFileURL(pkg('wasm-engine', 'wasm-engine.modern.js')));
 const { readQsps, writeQsp } = await import(pathToFileURL(pkg('converters', 'index.modern.js')));
@@ -296,9 +352,8 @@ test_archetype_updates += 1
 test_washes += 1
 --- washer ---
 `;
-const real = ['lover', 'pain', 'math', 'shortgs', 'money', 'cheatmenu_din', 'core_library', ...extraLocations.split(',').filter(Boolean)].map(name =>
-    fs.readFileSync(path.join(upstream, `${name}.qsrc`), 'utf8')).join('\n');
-const binary = writeQsp(readQsps(fixtures + fs.readFileSync(source, 'utf8') + real));
+const real = gameFiles.map(file => fs.readFileSync(file, 'utf8')).join('\n');
+const binary = writeQsp(readQsps(fixtures + extraCode + fs.readFileSync(source, 'utf8') + real));
 const wasm = fs.readFileSync(pkg('wasm-engine', 'qsp-engine.wasm'));
 const api = await initQspEngine(wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.length));
 let actions = [];
@@ -329,14 +384,23 @@ const link = label => {
     assert.ok(match, `Missing link: ${label}`);
     exec(match[1].replaceAll('&amp;', '&'));
 };
+// Presets are longer than the engine accepts in one input or one statement.
+const setText = (name, text) => {
+    exec(`${name} = ''`);
+    for (let i = 0; i < text.length; i += 100) {
+        inputs.push(text.slice(i, i + 100));
+        exec(`${name} += $input('test')`);
+    }
+};
 const dating = () => exec("killall & $lover[0] = 'A1' & $npc_rel_type['A1'] = 'dating' & stat['dating_current'] = 1 & stat['total_lovers_current'] = 1 & gt 'mod_GLQS_main', 'rel_status', 'A1'");
 api.openGame(binary, true);
 assert.deepEqual(errors, []);
 """
+        files = build_support.reference_files(build_support.REFERENCE_ROOT)
+        game_files = [str(files[name]) for name in (*self.GAME_LOCATIONS, *extra_locations)]
         completed = subprocess.run(
             ["node", "--input-type=module", "-e", harness + assertions,
-             str(self.source), str(self.modules), str(build_support.REFERENCE_LOCATIONS),
-             ",".join(extra_locations)],
+             str(self.source), str(self.modules), str(OLD_PRESET), extra_code, *game_files],
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
@@ -415,6 +479,85 @@ for (const [gender, type, counter, spouse] of [
 }
 """)
 
+    def test_marrying_from_any_relationship_moves_the_lover_between_counts(self):
+        self.run_qsp(r"""
+for (const [label, counter] of [
+    ['Dating', 'dating_current'],
+    ['Boyfriend', 'boyfriends_current'],
+    ['Fuckbuddy', 'fuckbuddies_current'],
+    ['Sugar Daddy', 'sugardaddies_current'],
+]) {
+    exec("killall & $lover[0] = 'A1' & gt 'mod_GLQS_main', 'rel_status', 'A1'");
+    click(`Set to ${label}`);
+    assert.equal(keyed('stat', counter), 1, label);
+    exec("$test_link = $func('mod_GLQS_main', 'rel_actions', 'A1', 1)");
+    exec(api.readVariable('$test_link').match(/href="exec: ([^"]*)">Marry/)[1]);
+    assert.equal(keyed('stat', counter), 0, label);
+    assert.equal(keyed('stat', 'husbands_current'), 1, label);
+    assert.equal(keyed('stat', 'total_lovers_current'), 1, label);
+}
+""")
+
+    def test_full_restore_fills_every_bar_to_its_maximum(self):
+        self.run_qsp(r"""
+exec("killall & pcs_health_max = 640 & pcs_stamina_max = 530 & pcs_willpower_max = 180 & pcs_mana_max = 410 & pcs_health = 2 & pcs_stamina = 3 & pcs_willpower = 4 & pcs_mana = 5 & pcs_food = 6 & pcs_water = 7 & gt 'mod_GLQS_main', 'health_menu'");
+click('Full Restore Everything');
+for (const [name, value] of Object.entries({
+    pcs_health: 640, pcs_stamina: 530, pcs_willpower: 180, pcs_mana: 410, pcs_sleep: 100, pcs_mood: 100, pcs_food: 100, pcs_water: 200,
+})) assert.equal(api.readVariable(name), value, name);
+assert.ok(mainText.includes('640 / 640'));
+""")
+
+    def test_max_all_raises_every_listed_skill(self):
+        self.run_qsp(r"""
+exec("killall & pcs_willpower_max = 90 & gt 'mod_GLQS_main', 'stats_menu'");
+click('Max All Skills & Attributes');
+exec("gs 'mod_GLQS_main', 'stats_data'");
+const count = api.readVariableSize('$glqs_st');
+assert.ok(count > 40);
+for (let i = 0; i < count; i++) {
+    const [, kind, key] = api.readVariableByIndex('$glqs_st', i).split('|');
+    if (kind === 'lvl') assert.equal(keyed('skill_lvl', key), 100, key);
+}
+assert.equal(api.readVariable('pcs_willpower_max'), 150);
+""")
+
+    def bedroom(self, name="city_apartment_bedroom"):
+        """A stand-in room that identifies itself with the game's own calls."""
+        source = build_support.reference_source(name)
+        calls = re.findall(r"(?m)^\s*(gs 'core_library', 'setloc(?:type)?',.*)$", source)
+        self.assertEqual(len(calls), 2, name)
+        return f"# {name}\n" + "\n".join(calls) + f"\ngs 'mod_GLQS'\n--- {name} ---\n"
+
+    def test_home_bedroom_offers_the_menu_and_returns_to_it(self):
+        self.run_qsp(r"""
+const open = (room = 'city_apartment_bedroom') => { exec(`gt '${room}'`); return mainText.includes('>Quick Setup</a>'); };
+exec("killall & $home['current'] = 'city_apartment'");
+assert.ok(open());
+link('Quick Setup');
+assert.equal(keyed('$location_type', 'class'), 'event');
+click('Return');
+assert.equal(api.readVariable('$loc'), 'city_apartment_bedroom');
+assert.equal(keyed('$location_type', 'class'), 'bedroom');
+assert.equal(open('city_apartment_kitchen'), false);
+exec("$home['current'] = 'parents_home'");
+assert.equal(open(), false);
+exec("$home['current'] = 'city_apartment' & cheatVars['cheatsp'] = 0");
+assert.equal(open(), false);
+exec("cheatVars['cheatsp'] = 1 & opPRE = 1");
+assert.equal(open(), false);
+""", ("homes_properties", "homes_properties_attr"), self.bedroom() + self.bedroom("city_apartment_kitchen"))
+
+    def test_leaving_goes_home_when_the_saved_room_was_renamed(self):
+        self.run_qsp(r"""
+for (const saved of ["$glqs_ret_loc = 'bedr' & $glqs_saved_loc = 'bedr'", "$shopreturn = 'bedr' & $loc = 'mod_GLQS_main'"]) {
+    exec(`killall & $home['current'] = 'city_apartment' & ${saved}`);
+    exec("gs 'mod_GLQS_main', 'leave'");
+    assert.equal(api.readVariable('$loc'), 'city_apartment_bedroom', saved);
+    assert.ok(mainText.includes('>Quick Setup</a>'), saved);
+}
+""", ("homes_properties", "homes_properties_attr"), self.bedroom())
+
     def test_restock_preserves_larger_stacks_and_set_all_still_sets(self):
         self.run_qsp(r"""
 exec("killall & mc_inventory['normal_condoms'] = 2000 & mc_inventory['shampoo'] = 12 & mc_inventory['unlisted_test_item'] = 7 & gt 'mod_GLQS_main', 'consumables_menu'");
@@ -435,22 +578,22 @@ assert.equal(keyed('mc_inventory', 'unlisted_test_item'), 7);
 
     def test_individual_stats_validate_input_and_use_upstream_progression(self):
         self.run_qsp(r"""
-exec("killall & stren_lvl = 20 & intel_lvl = 30 & willpowermax = 150");
+exec("killall & skill_lvl['strength'] = 20 & skill_lvl['intelligence'] = 30 & pcs_willpower_max = 150");
 inputs.push('bad', '-1', '101', '72');
 exec("gs 'mod_GLQS_main', 'stat_edit', 0");
-assert.equal(api.readVariable('stren_lvl'), 72);
-assert.ok(api.readVariable('stren_exp') > 0);
-assert.equal(api.readVariable('intel_lvl'), 30);
+assert.equal(keyed('skill_lvl', 'strength'), 72);
+assert.ok(keyed('skill_exp', 'strength') > 0);
+assert.equal(keyed('skill_lvl', 'intelligence'), 30);
 assert.equal(messages.length, 3);
 inputs.push('0');
 exec("gs 'mod_GLQS_main', 'stat_edit', 3");
-assert.equal(api.readVariable('intel_lvl'), 0);
+assert.equal(keyed('skill_lvl', 'intelligence'), 0);
 inputs.push('');
 exec("gs 'mod_GLQS_main', 'stat_edit', 0");
-assert.equal(api.readVariable('stren_lvl'), 72);
+assert.equal(keyed('skill_lvl', 'strength'), 72);
 inputs.push('49', '180');
 exec("gs 'mod_GLQS_main', 'stat_edit', 10");
-assert.equal(api.readVariable('willpowermax'), 180);
+assert.equal(api.readVariable('pcs_willpower_max'), 180);
 """)
 
     def test_custom_inventory_and_category_restock_are_scoped(self):
@@ -495,10 +638,10 @@ assert.ok(save);
 exec("killvar 'glqs_favorites'");
 api.loadSave(save);
 assert.equal(keyed('glqs_favorites', 'restore'), 1);
-exec("healthmax = 100 & stammax = 120 & willpowermax = 180 & pcs_health = 2 & gt 'mod_GLQS_main', 'start'");
+exec("pcs_health_max = 100 & pcs_stamina_max = 120 & pcs_willpower_max = 180 & pcs_health = 2 & gt 'mod_GLQS_main', 'start'");
 link('Full Restore Everything');
 assert.equal(api.readVariable('pcs_health'), 100);
-assert.equal(api.readVariable('pcs_stam'), 120);
+assert.equal(api.readVariable('pcs_stamina'), 120);
 exec("gt 'mod_GLQS_main', 'favorites'");
 link('Unpin');
 assert.equal(keyed('glqs_favorites', 'restore'), 0);
@@ -506,11 +649,11 @@ assert.equal(keyed('glqs_favorites', 'restore'), 0);
 
     def test_presets_apply_selected_parts_and_preserve_cheat_side_effects(self):
         self.run_qsp(r"""
-exec("killall & stren_lvl = 35 & intel_lvl = 60 & willpowermax = 180 & money = 500 & bankAccount = 1 & bankDebtLimit = 50 & karta = 950 & mc_inventory['shampoo'] = 17 & cheatVars['sleep_vib'] = 1 & cheatVars['clothes_dirt'] = 1 & cheatVars['drugs_immune'] = 1 & cheatVars['no_dream_chance'] = 100 & cheatVars['bimbo'] = 1 & cheatVars['no_periods'] = 1 & gs 'mod_GLQS_main', 'preset_capture' & $test_preset = $glqs_preset_export");
-exec("stren_lvl = 5 & intel_lvl = 6 & willpowermax = 50 & money = 22 & mc_inventory['shampoo'] = 99 & glqs_preset_stats = 1 & gs 'mod_GLQS_main', 'preset_apply', $test_preset");
-assert.equal(api.readVariable('stren_lvl'), 35);
-assert.equal(api.readVariable('intel_lvl'), 60);
-assert.equal(api.readVariable('willpowermax'), 180);
+exec("killall & skill_lvl['strength'] = 35 & skill_lvl['intelligence'] = 60 & pcs_willpower_max = 180 & money = 500 & bankAccount = 1 & bankDebtLimit = 50 & karta = 950 & mc_inventory['shampoo'] = 17 & cheatVars['sleep_vib'] = 1 & cheatVars['clothes_dirt'] = 1 & cheatVars['drugs_immune'] = 1 & cheatVars['no_dream_chance'] = 100 & cheatVars['bimbo'] = 1 & cheatVars['no_periods'] = 1 & gs 'mod_GLQS_main', 'preset_capture' & $test_preset = $glqs_preset_export");
+exec("skill_lvl['strength'] = 5 & skill_lvl['intelligence'] = 6 & pcs_willpower_max = 50 & money = 22 & mc_inventory['shampoo'] = 99 & glqs_preset_stats = 1 & gs 'mod_GLQS_main', 'preset_apply', $test_preset");
+assert.equal(keyed('skill_lvl', 'strength'), 35);
+assert.equal(keyed('skill_lvl', 'intelligence'), 60);
+assert.equal(api.readVariable('pcs_willpower_max'), 180);
 assert.equal(api.readVariable('money'), 22);
 assert.equal(keyed('mc_inventory', 'shampoo'), 99);
 exec("glqs_preset_stats = 0 & glqs_preset_inventory = 1 & gs 'mod_GLQS_main', 'preset_apply', $test_preset");
@@ -524,7 +667,7 @@ assert.equal(keyed('cheatVars', 'sleep_vib'), 1);
 assert.equal(keyed('sleepVars', 'bedVibrator'), 1);
 assert.equal(keyed('cheatVars', 'no_dream_chance'), 100);
 assert.equal(keyed('cheatVars', 'bimbo'), 1);
-assert.equal(api.readVariable('cycle'), 6);
+assert.equal(api.readVariable('fertility_cycle'), 6);
 assert.equal(api.readVariable('test_washes'), 1);
 const archetypeUpdates = api.readVariable('test_archetype_updates');
 assert.ok(archetypeUpdates > 0);
@@ -543,7 +686,7 @@ assert.equal(api.readVariable('karta'), 555);
 
     def test_presets_export_import_between_characters_and_survive_reload(self):
         self.run_qsp(r"""
-exec("killall & willpowermax = 150 & stren_lvl = 60 & money = 700 & mc_inventory['shampoo'] = 123 & gt 'mod_GLQS_main', 'preset_detail', 1");
+exec("killall & pcs_willpower_max = 150 & skill_lvl['strength'] = 60 & money = 700 & mc_inventory['shampoo'] = 123 & gt 'mod_GLQS_main', 'preset_detail', 1");
 inputs.push('My <preset>');
 click('Capture Current Character into This Slot');
 assert.ok(mainText.includes('My &lt;preset&gt;'));
@@ -559,14 +702,14 @@ exec("gs 'mod_GLQS_main', 'preset_import'");
 assert.equal(api.readVariableByIndex('$glqs_preset_codes', 2), code);
 assert.equal(api.readVariableByIndex('$glqs_preset_names', 2), 'Imported preset');
 assert.equal(api.readVariable('money'), 0);
-assert.equal(api.readVariable('stren_lvl'), 0);
+assert.equal(keyed('skill_lvl', 'strength'), 0);
 const save = api.saveGame();
 assert.ok(save);
 exec("killvar '$glqs_preset_codes'");
 api.loadSave(save);
 assert.equal(api.readVariableByIndex('$glqs_preset_codes', 2), code);
 exec("glqs_preset_stats = 1 & glqs_preset_funds = 1 & gs 'mod_GLQS_main', 'preset_apply', $glqs_preset_codes[2]");
-assert.equal(api.readVariable('stren_lvl'), 60);
+assert.equal(keyed('skill_lvl', 'strength'), 60);
 assert.equal(api.readVariable('money'), 700);
 inputs.push(parts[1]);
 exec("gs 'mod_GLQS_main', 'preset_import'");
@@ -578,33 +721,83 @@ assert.equal(api.readVariableByIndex('$glqs_preset_codes', 2), code);
 
     def test_presets_reject_invalid_data_before_any_changes(self):
         self.run_qsp(r"""
-exec("killall & willpowermax = 150 & stren_lvl = 40 & money = 700 & gs 'mod_GLQS_main', 'preset_capture'");
+exec("killall & pcs_willpower_max = 150 & skill_lvl['strength'] = 40 & money = 700 & gs 'mod_GLQS_main', 'preset_capture'");
 const code = api.readVariable('$glqs_preset_export');
 for (const invalid of [
     code.replace('GLQS1', 'GLQS2'),
-    code.replace('S_stren=40', 'S_stren=999'),
-    code.replace('S_stren=40', 'S_stren=-1'),
-    code.replace('S_stren=40', 'S_unknown=40'),
-    code.replace('S_stren=40', 'S_stren=40|S_stren=40'),
-    code.replace('S_stren=40', "S_stren=40 & money = 0"),
-    code.replace('S_agil=0', 'S_stren=0'),
+    code.replace('S_strength=40', 'S_strength=999'),
+    code.replace('S_strength=40', 'S_strength=-1'),
+    code.replace('S_strength=40', 'S_unknown=40'),
+    code.replace('S_strength=40', 'S_strength=40|S_strength=40'),
+    code.replace('S_strength=40', "S_strength=40 & money = 0"),
+    code.replace('S_agility=0', 'S_strength=0'),
     code.replace('T_no_dream_chance=0', 'T_no_dream_chance=55'),
 ]) {
-    exec("$test_bad_preset = ''");
-    for (let i = 0; i < invalid.length; i += 100) {
-        inputs.push(invalid.slice(i, i + 100));
-        exec("$test_bad_preset += $input('test')");
-    }
-    exec("stren_lvl = 3 & money = 11 & glqs_preset_stats = 1 & glqs_preset_funds = 1 & gs 'mod_GLQS_main', 'preset_apply', $test_bad_preset");
+    setText('$test_bad_preset', invalid);
+    exec("skill_lvl['strength'] = 3 & money = 11 & glqs_preset_stats = 1 & glqs_preset_funds = 1 & gs 'mod_GLQS_main', 'preset_apply', $test_bad_preset");
     assert.equal(api.readVariable('glqs_preset_valid'), 0, invalid);
-    assert.equal(api.readVariable('stren_lvl'), 3);
+    assert.equal(keyed('skill_lvl', 'strength'), 3);
     assert.equal(api.readVariable('money'), 11);
 }
 """)
 
+    def test_presets_from_0_40_0_apply_from_a_slot(self):
+        self.run_qsp(r"""
+exec("killall & pcs_willpower_max = 50");
+setText('$glqs_preset_codes[1]', oldPreset.slot);
+exec("$glqs_preset_names[1] = 'Old build' & gt 'mod_GLQS_main', 'preset_detail', 1");
+exec("glqs_preset_stats = 1 & glqs_preset_inventory = 1 & glqs_preset_cheats = 1 & glqs_preset_funds = 1");
+click('Apply Selected Parts');
+assert.deepEqual(messages.filter(text => /invalid|cannot/.test(text)), []);
+exec("gs 'mod_GLQS_main', 'preset_old_keys'");
+let skills = 0;
+for (const field of oldPreset.slot.split('|').slice(1)) {
+    const [name, value] = field.split('=');
+    const key = (keyed('$glqs_old_key', name) || name).slice(2);
+    if (name === 'S_willpowermax') assert.equal(api.readVariable('pcs_willpower_max'), Number(value));
+    else if (name.startsWith('S_')) { assert.equal(keyed('skill_lvl', key), Number(value), name); skills++; }
+    else if (name.startsWith('I_')) assert.equal(keyed('mc_inventory', key), Number(value), name);
+    else if (name.startsWith('T_')) assert.equal(keyed('cheatVars', key), Number(value), name);
+}
+assert.equal(skills, 50);
+for (const [name, value] of [['strength', 1], ['intelligence', 4], ['singing', 37], ['modeling', 51]]) assert.equal(keyed('skill_lvl', name), value, name);
+assert.equal(api.readVariable('money'), 4321);
+assert.equal(api.readVariable('karta'), 8765);
+assert.equal(api.readVariableByIndex('$glqs_preset_codes', 1), oldPreset.slot);
+""")
+
+    def test_presets_from_0_40_0_import_with_every_value_in_its_place(self):
+        self.run_qsp(r"""
+exec("killall & glqs_preset_slot = 2");
+inputs.push(...oldPreset.export, 'Imported');
+exec("gs 'mod_GLQS_main', 'preset_import'");
+exec("gs 'mod_GLQS_main', 'preset_old_keys'");
+const renamed = oldPreset.slot.split('|').map(field => {
+    const [name, value] = field.split('=');
+    return value === undefined ? name : `${keyed('$glqs_old_key', name) || name}=${value}`;
+}).join('|');
+assert.equal(api.readVariableByIndex('$glqs_preset_codes', 2), renamed);
+""")
+
+    def test_an_unreadable_preset_slot_is_kept(self):
+        self.run_qsp(r"""
+const unreadable = oldPreset.slot.replace('S_agil=', 'S_gone=');
+exec("killall & skill_lvl['strength'] = 7 & money = 11");
+setText('$glqs_preset_codes[1]', unreadable);
+exec("$glqs_preset_names[1] = 'Old build' & gt 'mod_GLQS_main', 'preset_detail', 1");
+click('Apply Selected Parts');
+click('Show Export Code');
+assert.equal(messages.length, 2);
+assert.ok(messages.every(text => text.includes('kept')), messages.join());
+assert.equal(keyed('skill_lvl', 'strength'), 7);
+assert.equal(api.readVariable('money'), 11);
+assert.equal(api.readVariableByIndex('$glqs_preset_codes', 1), unreadable);
+assert.equal(api.readVariableByIndex('$glqs_preset_names', 1), 'Old build');
+""")
+
     def test_large_presets_transfer_without_truncation_or_partial_import(self):
         self.run_qsp(r"""
-exec("killall & willpowermax = 200 & money = 999999999 & money_overflow = 999999999 & bankAccount = 1 & karta = 999999999 & karta_overflow = 999999999 & gs 'mod_GLQS_main', 'stats' & gs 'mod_GLQS_main', 'consumables', 999999999 & gs 'mod_GLQS_main', 'preset_capture' & glqs_preset_slot = 1 & $glqs_preset_codes[1] = $glqs_preset_export & gt 'mod_GLQS_main', 'preset_export'");
+exec("killall & pcs_willpower_max = 200 & money = 999999999 & money_overflow = 999999999 & bankAccount = 1 & karta = 999999999 & karta_overflow = 999999999 & gs 'mod_GLQS_main', 'stats' & gs 'mod_GLQS_main', 'consumables', 999999999 & gs 'mod_GLQS_main', 'preset_capture' & glqs_preset_slot = 1 & $glqs_preset_codes[1] = $glqs_preset_export & gt 'mod_GLQS_main', 'preset_export'");
 const code = api.readVariableByIndex('$glqs_preset_codes', 1);
 const parts = [...mainText.matchAll(/<code>([^<]*)<\/code>/g)].map(match => match[1]);
 assert.ok(parts.length >= 10);

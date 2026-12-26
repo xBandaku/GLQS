@@ -65,7 +65,7 @@ if $ARGS[0] = 'magic_menu':
 
 		$glqs_tbl = ''
 		$glqs_tbl += '<table width="80%" cellpadding=4>'
-		$glqs_tbl += '<tr><td>Mana</td><td><<pcs_mana>> / <<manamax>></td></tr>'
+		$glqs_tbl += '<tr><td>Mana</td><td><<pcs_mana>> / <<pcs_mana_max>></td></tr>'
 		$glqs_tbl += '<tr><td>Spells Known</td><td><<glqs_mg_known>> / <<glqs_mg_total>></td></tr>'
 		$glqs_tbl += '</table>'
 		$glqs_tbl
@@ -93,7 +93,7 @@ if $ARGS[0] = 'magic_menu':
 		end
 
 		act 'Max Mana':
-			pcs_mana = manamax
+			pcs_mana = pcs_mana_max
 			gt 'mod_GLQS_main', 'magic_menu'
 		end
 
@@ -168,9 +168,9 @@ if $ARGS[0] = 'magic_menu':
 				sucwalkday = daystart + 2
 				$sucself1 = 'that feeling'
 				sucpcinfo = 4
-				if preg = 1:
+				if pregnancy['status'] = 1:
 					gs 'medical_din', 'remove_preg'
-					RecovH = 0
+					cycle['recovery_left'] = 0
 				end
 				gs 'stat'
 				gt 'mod_GLQS_main', 'magic_menu'

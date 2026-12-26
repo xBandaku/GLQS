@@ -54,15 +54,13 @@ if $ARGS[0] = 'screen_head':
 	!! point), so they stay at the call site.
 	menu_off = 0
 	usehtml = 1
-	$location_type = 'event'
+	gs 'core_library', 'setloctype', 'private', 'indoors', 'event'
 	gs 'stat'
 	gs 'themes', 'indoors'
 end
 
 
 if $ARGS[0] = 'start':
-	!! setloc also clears $locclass (core_library.qsrc), so the Index does
-	!! not inherit the bedroom selfie context.
 	gs 'core_library', 'setloc', 'mod_GLQS_main', 'start'
 	gs 'mod_GLQS_main', 'screen_head'
 	'<center><b><font color="maroon">Quick Setup Mod</font></b></center>'
@@ -116,6 +114,23 @@ if $ARGS[0] = 'leave':
 	killvar '$glqs_saved_menu_arg'
 	killvar '$shopreturn'
 	killvar '$shoparg'
+	!! Game updates rename locations. The saveupdater renames $loc in a loaded
+	!! save but cannot see the copies kept here, so a save made inside GLQS on
+	!! an older game would return to a location that no longer exists.
+	if loc($glqs_ret_loc) = 0 or loc($loc) = 0:
+		gs 'homes_properties_attr', 'get_property_attr', $home['current']
+		if loc($glqs_ret_loc) = 0:
+			$glqs_ret_loc = $property['bedroom']
+			$glqs_ret_arg = $property['bedroom_arg']
+		end
+		if loc($loc) = 0:
+			$loc = $property['bedroom']
+			$loc_arg = $property['bedroom_arg']
+			$menu_loc = $loc
+			$menu_arg = $loc_arg
+		end
+		killvar 'property'
+	end
 	!! Copied out so the globals can be cleared before the gt, which ends
 	!! this route.
 	$glqs_lv_loc = $glqs_ret_loc

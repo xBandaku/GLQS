@@ -65,11 +65,9 @@ if $ARGS[0] = 'max_attractiveness':
 	!! CalcBodyShapeBonus), setting pcs_apprncbase itself to a large value
 	!! guarantees the 0-200 clamp always saturates at the max regardless of
 	!! what is worn or
-	!! current body composition - confirmed against both reference/0.9.8.3 and
-	!! reference/nightly, which use an identical clamp formula (only the
-	!! separate supernatural-bonus term differs between the two, which this
-	!! does not touch, so any archetype/succubus bonus a save already has
-	!! still applies normally on top of the guaranteed 200).
+	!! current body composition. The separate supernatural-bonus term is not
+	!! touched, so any archetype/succubus bonus a save already has still
+	!! applies normally on top of the guaranteed 200.
 	!! pcs_apprncbase is only recalculated by an explicit
 	!! gs AppearanceSystem, UpdateBaseAppearance call (daily at midnight, or a
 	!! few specific cheats/spells) - never by gs stat - so this override

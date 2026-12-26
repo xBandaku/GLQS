@@ -23,23 +23,23 @@ end
 !! since a MOD link cluttering ordinary gameplay screens (shops, NPC
 !! homes, city locations) was worse than the convenience of it following
 !! the player everywhere. func(''homes_properties'', ''is_current_home'',
-!! $curloc) plus $locclass = ''bedr'' catches the bedroom of whichever
-!! property is the players current home (owned, rented, or family) -
-!! $locclass is set per-location by the game itself, not derived here.
+!! $curloc) plus a location class of bedroom catches the bedroom of whichever
+!! property is the players current home (owned, rented, or family) - the
+!! class is set per-location by the game itself (core_library setloctype).
 !! The dorm and therapist checks match $loc/$curloc/$loc_arg exactly as
 !! the game sets them for those two specific rooms.
 !! Two extra guards on top of the room check: opPRE > 0 marks character
 !! creation still in progress (set in start.qsrc at the very first screen,
 !! cleared at the end of intro_initialization.qsrc) - mc stats do not
 !! fully exist yet, so cheats would error or behave strangely if triggered
-!! there. location_type = event marks the games own scripted scenes (sex
+!! there. A location class of event marks the games own scripted scenes (sex
 !! scenes, big story beats) which can happen inside the bedroom itself
 !! and should not be interrupted with an unrelated UI link.
 !! Every entry link calls enter (04_main_menu.qsps) with the screen to go
 !! back to. From a room that is $loc, $loc_arg - the games own idiom for the
 !! screen the player is on (the act Continue: gt $loc, $loc_arg pattern in
 !! core_library.qsrc).
-if opPRE = 0 and $location_type <> 'event' and cheatVars['cheatsp'] = 1 and ((func('homes_properties', 'is_current_home', $curloc) and $locclass = 'bedr') or ($loc = 'uni_dorm' and $curloc = 'uni_dorm' and $loc_arg = 'dorm_room') or ($loc = 'HotelRoom' and $curloc = 'HotelRoom' and $loc_arg = 'therapist')):
+if opPRE = 0 and $location_type['class'] <> 'event' and cheatVars['cheatsp'] = 1 and ((func('homes_properties', 'is_current_home', $curloc) and $location_type['class'] = 'bedroom') or ($loc = 'uni_dorm' and $curloc = 'uni_dorm' and $loc_arg = 'dorm_room') or ($loc = 'HotelRoom' and $curloc = 'HotelRoom' and $loc_arg = 'therapist')):
 	'<b> MOD <a href="exec: gs ''mod_GLQS_main'', ''enter'', $loc, $loc_arg & gt ''mod_GLQS_main'', ''start''">Quick Setup</a> MOD</b>'
 end
 

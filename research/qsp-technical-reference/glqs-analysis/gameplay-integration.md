@@ -1,5 +1,7 @@
 # GLQS depends on pinned Girl Life contracts
 
+> **Written for GLQS 0.40.0 and Girl Life 0.9.9.2** (commit `83b164f`). GLQS 0.41.0 targets 0.9.9.6, so variable names, line numbers and links into `reference/nightly/` below describe the older source. The current pin and checks are in [AGENTS.md](../../../AGENTS.md) and [CLAUDE.md](../../../CLAUDE.md).
+
 Source comparison against Girl Life commit `83b164f64224f1ba88fd409469c1a9379ad34f86` supports the hook, menu and API contracts described here. Some actions call game procedures; others write game state directly. This comparison establishes source correspondence at that pin, with no runtime or installed-game compatibility claim. ([Pinned source](https://gitlab.com/kevinsmartstfg/girl-life/-/tree/83b164f64224f1ba88fd409469c1a9379ad34f86))
 
 ## Three entry paths share return handling
