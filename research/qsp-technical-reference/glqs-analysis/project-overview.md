@@ -1,5 +1,7 @@
 # GLQS shares one main location across features
 
+> **Written for GLQS 0.40.0 and Girl Life 0.9.9.2** (commit `83b164f`). GLQS 0.41.0 targets 0.9.9.6, so variable names, line numbers and links into `reference/nightly/` below describe the older source. The current pin and checks are in [AGENTS.md](../../../AGENTS.md) and [CLAUDE.md](../../../CLAUDE.md).
+
 GLQS 0.39.0 is a Girl Life cheat mod assembled from 30 source fragments into five QSP locations. Fourteen feature screens share `mod_GLQS_main`, with `start` as their Index. This page records local source inspection on 2026-10-14 at GLQS commit `6de0a2ce7081a1e4275bffef39c2e86cc65e3b54`; it does not claim gameplay validation. ([01_setup.qsps:3](../../../src/01_setup.qsps#L3), [02_readme.qsps:4](../../../src/02_readme.qsps#L4), [build_support.py:13](../../../build_support.py#L13))
 
 ## Explicit manifests control source assembly

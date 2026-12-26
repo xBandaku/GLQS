@@ -1,5 +1,7 @@
 # GLQS passes static checks and artifact conversion
 
+> **Written for GLQS 0.40.0 and Girl Life 0.9.9.2** (commit `83b164f`). GLQS 0.41.0 targets 0.9.9.6, so variable names, line numbers and links into `reference/nightly/` below describe the older source. The current pin and checks are in [AGENTS.md](../../../AGENTS.md) and [CLAUDE.md](../../../CLAUDE.md).
+
 At the initial GLQS 0.39.0 research snapshot on 2026-10-14, all 20 existing Python tests passed with no skips and the pinned Girl Life reference present. The full build then passed its validators and lints and produced `build/GLQS.qsp` with `@qsp/cli@1.0.5`. No QSP player, saved-game round trip or gameplay smoke test was run during that initial pass. ([tests/test_build.py:21](../../../tests/test_build.py#L21), [build.py:42](../../../build.py#L42))
 
 The subsequent GLQS 0.39.1 review passed all 25 tests without skips and compiled a 3,345-line build. The suite now includes four QSP 5.9.5 runtime tests for dating removal, status changes, marriage/divorce and pain clearing, plus a block-lint regression. The runtime tests use real upstream `lover`, `pain` and `math` locations with isolated rendering, NPC and phone services. They do not cover a full save or QSP 5.7. See [the applied fixes](implementation-observations.md#follow-up-fixes-in-glqs-0391).

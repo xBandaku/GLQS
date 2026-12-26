@@ -1,7 +1,17 @@
 # mod_GLQS_readme
 *clr
 cla
-'<b>Version 0.40.0 - Current</b>'
+'<b>Version 0.41.0 - Current</b>'
+'- Changed: GLQS now needs Girl Life 0.9.9.6, which renamed most skills, attributes and health variables. Girl Life 0.9.9.2 is no longer supported; stay on GLQS 0.40.0 for it.'
+'- Fixed: On 0.9.9.6, Full Restore Everything emptied health and mana instead of filling them, and did nothing for stamina, willpower, food and water.'
+'- Fixed: On 0.9.9.6, Skills & Attributes showed 0 for every renamed skill, and Max All and Set Value changed nothing for them. The Risque, Conservative and heel comfort clothing filters compare against the right skill again.'
+'- Fixed: Health & Energy recognizes a pregnancy again, so Remove Pregnancy is offered.'
+'- Fixed: The Quick Setup link is back in the home bedroom.'
+'- Fixed: Ending a date, changing its status or marrying that person no longer drops the number of current dates to -1. The game now does this cleanup itself.'
+'- Changed: Presets saved or exported by GLQS 0.40.0 still work. Old skill names are converted when a preset is read, and a preset that cannot be read stays in its slot untouched.'
+'- Fixed: Return works in a save made inside GLQS on an older game whose bedroom location has since been renamed. It leads to your current bedroom.'
+'- Changed: The build fails when GLQS uses a variable the pinned game source does not have.'
+'<b>Version 0.40.0</b>'
 '- Added: Set individual skills and attributes through the game progression API. Normal levels accept 0-100; maximum willpower accepts 50-200. Cancel leaves the value unchanged.'
 '- Added: Five named character preset slots with separate Stats, Consumables, Funds and Cheats selections. Export numbered code parts and import them into another save. Invalid or canceled imports leave the slot unchanged.'
 '- Added: Manage Favorites on the Index pins common cheats for direct use. Pins and preset slots are stored in the save.'

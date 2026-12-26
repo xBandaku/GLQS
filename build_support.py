@@ -1,15 +1,23 @@
+import functools
 import hashlib
+import os
 import re
 from pathlib import Path
+
+import qsp_variables
 
 SRC_DIR = Path(__file__).parent / "src"
 BUILD_DIR = Path(__file__).parent / "build"
 OUTPUT_QSPS = BUILD_DIR / "GLQS.qsps"
 OUTPUT_QSP = BUILD_DIR / "GLQS.qsp"
 
-REFERENCE_LOCATIONS = Path(__file__).parent / "reference" / "nightly" / "locations"
-REFERENCE_JOBS_LIST = REFERENCE_LOCATIONS / "jobs_list.qsrc"
-REFERENCE_CHEATMENU = REFERENCE_LOCATIONS / "cheatmenu_din.qsrc"
+# Girl Life 0.9.9.6, the only version this source supports. The workflow and the
+# setup docs name the same commit; a test keeps them in step.
+REFERENCE_COMMIT = "e979c25c5568b55879b3cbfe74bc769c913c9605"
+REFERENCE_ROOT = Path(__file__).parent / "reference" / "nightly"
+# CI sets this so that a missing reference or engine fails the run. Without it
+# those checks are skipped, because a local build works without either.
+REQUIRE_REFERENCE = bool(os.environ.get("GLQS_REQUIRE_REFERENCE"))
 
 STANDALONE_FILES = [
     "01_setup.qsps",
@@ -75,6 +83,28 @@ CLOTHING_ROW = re.compile(r"\$glqs_cc\[\]\s*=\s*'([^|']+)\|([^|']+)\|([^|']+)\|(
 CONSUMABLE_ROW = re.compile(r"\$glqs_con\[\]\s*=\s*'([^|']*)\|([^|']*)\|([^|']*)\|([^']*)'")
 JOB_ROW = re.compile(r"\$glqs_jb\[\]\s*=\s*'([^|']+)\|")
 RECURRENT_ROW = re.compile(r"\$glqs_rc\[\]\s*=\s*'([^']*)'")
+STATS_ROW = re.compile(r"\$glqs_st\[\]\s*=\s*'([^']*)'")
+GRADE_ROW = re.compile(r"\$glqs_grade\[\]\s*=\s*'([^|']+)\|")
+PICKER_FILTER_ROW = re.compile(r"\$glqs_pfd\[\]\s*=\s*'((?:[^']|'')*)'")
+OLD_PRESET_KEY_ROW = re.compile(r"\$glqs_old_key\['S_\w+'\]\s*=\s*'S_([^']*)'")
+
+
+@functools.lru_cache(maxsize=None)
+def reference_files(root):
+    """Location file by name. The game keeps them in subfolders of locations/
+    and names are unique across those, so callers never need the folder."""
+    return {path.stem: path for path in (root / "locations").rglob("*.qsrc")}
+
+
+def reference_source(name):
+    """The text of one base-game location, or None without a reference."""
+    path = reference_files(REFERENCE_ROOT).get(name)
+    return path.read_text(encoding="utf-8-sig") if path else None
+
+
+@functools.lru_cache(maxsize=None)
+def reference_variables(root):
+    return qsp_variables.load_game(root)
 
 
 def line_number(text, offset):
@@ -308,8 +338,7 @@ def expand_clothing_store(text, catalog_text, menu_text):
 
 def profile_schema_signature():
     stats = (SRC_DIR / "07_stats_data.qsps").read_text(encoding="utf-8")
-    stats_rows = re.findall(r"\$glqs_st\[\]\s*=\s*'([^']*)'", stats)
-    layout = [tuple(row.split("|")[1:3]) for row in stats_rows]
+    layout = [tuple(row.split("|")[1:3]) for row in STATS_ROW.findall(stats)]
     consumables = (SRC_DIR / CONSUMABLES_DATA_FILE).read_text(encoding="utf-8")
     layout.extend((kind, key) for kind, _, _, key in extract_consumable_metadata(consumables))
     recurrent = (SRC_DIR / "08_recurrent_data.qsps").read_text(encoding="utf-8")
@@ -356,23 +385,108 @@ def validate_assembled(text):
     validate_route_coverage(text)
     validate_navigation_registry(text, extract_route_definitions(text))
     validate_recurrent_toggle_contract(text)
-    validate_recurrent_data(
-        text,
-        REFERENCE_CHEATMENU.read_text(encoding="utf-8")
-        if REFERENCE_CHEATMENU.exists()
-        else None,
-    )
+    has_reference = bool(reference_files(REFERENCE_ROOT))
+    if REQUIRE_REFERENCE and not has_reference:
+        raise ValueError(f"No game source in {REFERENCE_ROOT}")
+    validate_recurrent_data(text, reference_source("cheatmenu_din"))
     validate_consumable_metadata(
         (SRC_DIR / CONSUMABLES_DATA_FILE).read_text(encoding="utf-8")
     )
-    reference_jobs = (
-        REFERENCE_JOBS_LIST.read_text(encoding="utf-8")
-        if REFERENCE_JOBS_LIST.exists()
-        else None
-    )
     validate_job_ids(
-        (SRC_DIR / JOBS_DATA_FILE).read_text(encoding="utf-8"), reference_jobs
+        (SRC_DIR / JOBS_DATA_FILE).read_text(encoding="utf-8"), reference_source("jobs_list")
     )
+    if has_reference:
+        validate_game_variables(text, reference_variables(REFERENCE_ROOT))
+    else:
+        print("Game variable check skipped: reference/nightly is absent")
+
+
+# Variables GLQS reads or writes that are not the game's and do not carry the
+# glqs_ prefix. Each entry has to stay unknown to the game and in use here, so
+# the list cannot hide a rename or outlive its reason.
+OWN_KEYS = {
+    # The room-link switch, stored beside the game's cheat switches.
+    ("cheatvars", "cheatsp"),
+    ("cheatvars", "cheatsp_defaulted"),
+}
+OWN_NAMES = {
+    # Written by older GLQS versions, still read when such a save is loaded.
+    "shopreturn",
+    "shoparg",
+}
+# The game reads mod_info but leaves assigning it to each mod.
+MOD_INTERFACE = {"mod_info"}
+
+# Data tables whose rows hold a game variable key: row pattern, the field with
+# the key, and the variable the menus build from it.
+KEYED_TABLES = [
+    (CONSUMABLE_ROW, 3, "mc_inventory['{}']"),
+    (GRADE_ROW, 0, "class['school_{}_grade']"),
+    (RECURRENT_ROW, 1, "cheatVars['{}']"),
+]
+
+
+def validate_game_variables(text, game):
+    """Every variable GLQS uses must be one the game assigns, or one of ours.
+
+    QSP reads an unknown variable as 0 or an empty string and never reports
+    it, so without this a rename in the game turns a cheat into a silent no-op.
+    A key put together at run time is only checked by its array name, except for
+    keys that come from the data tables, which are checked row by row."""
+    code = re.sub(r"(?m)^(#|---).*$", "", text)
+    problems = []
+    used = qsp_variables.uses(code)
+    # Table cells that the picker and the stats screens evaluate as code.
+    for match in PICKER_FILTER_ROW.finditer(code):
+        used += qsp_variables.uses(match[1].split("|")[3].replace("''", "'"), line_number(code, match.start()))
+    stat_keys = set()
+    for match in STATS_ROW.finditer(code):
+        kind, key = match[1].split("|")[1:3]
+        stat_keys.add(key)
+        used += qsp_variables.uses(
+            f"skill_lvl['{key}']" if kind == "lvl" else key, line_number(code, match.start())
+        )
+    for pattern, field, variable in KEYED_TABLES:
+        for match in pattern.finditer(code):
+            cells = match.groups() if pattern.groups > 1 else match[1].split("|")
+            used += qsp_variables.uses(variable.format(cells[field]), line_number(code, match.start()))
+
+    assigned = {use.name for use in used if use.written}
+    for use in sorted(set(used), key=lambda use: (use.line, use.name, use.key or "")):
+        shown = use.name.replace(qsp_variables.HOLE, "<...>")
+        if use.name.startswith("glqs_"):
+            if use.name in game.used:
+                problems.append(f"line {use.line}: the game also uses {shown}")
+            elif use.name not in assigned:
+                problems.append(f"line {use.line}: {shown} is never assigned")
+        elif use.name in OWN_NAMES or (use.name, use.key) in OWN_KEYS:
+            continue
+        elif use.name not in game.written and use.name not in MOD_INTERFACE:
+            problems.append(f"line {use.line}: the game has no variable {shown}")
+        elif use.plain and use.name in game.keyed and use.name not in (
+            game.plain_read if use.written else game.plain_written
+        ):
+            problems.append(f"line {use.line}: the game only uses {shown} with a key")
+        elif use.key is not None and (use.name, use.key) not in game.keys:
+            if not (use.name == "mc_inventory" and use.key in game.shelf_keys):
+                problems.append(f"line {use.line}: the game has no {shown}['{use.key}']")
+
+    for name in sorted(OWN_NAMES & game.used):
+        problems.append(f"OWN_NAMES lists {name}, which the game uses")
+    for name, key in sorted(OWN_KEYS & game.keys):
+        problems.append(f"OWN_KEYS lists {name}['{key}'], which the game uses")
+    for name in sorted(OWN_NAMES - {use.name for use in used}):
+        problems.append(f"OWN_NAMES lists {name}, which GLQS no longer uses")
+    for name, key in sorted(OWN_KEYS - {(use.name, use.key) for use in used}):
+        problems.append(f"OWN_KEYS lists {name}['{key}'], which GLQS no longer uses")
+    for match in OLD_PRESET_KEY_ROW.finditer(code):
+        if match[1] not in stat_keys:
+            problems.append(f"line {line_number(code, match.start())}: preset key S_{match[1]} is not in the stats table")
+    if problems:
+        raise ValueError(
+            f"Variables that do not match the game source in {REFERENCE_ROOT}"
+            f" (expected commit {REFERENCE_COMMIT[:8]}):\n  - " + "\n  - ".join(problems)
+        )
 
 
 def extract_consumable_metadata(text):

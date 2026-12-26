@@ -1,5 +1,7 @@
 # GLQS static checks leave runtime questions open
 
+> **Written for GLQS 0.40.0 and Girl Life 0.9.9.2** (commit `83b164f`). GLQS 0.41.0 targets 0.9.9.6, so variable names, line numbers and links into `reference/nightly/` below describe the older source. The current pin and checks are in [AGENTS.md](../../../AGENTS.md) and [CLAUDE.md](../../../CLAUDE.md).
+
 The initial research snapshot identified several limits and two descriptions that overstate their code. Its observations below apply to the GLQS 0.39.0 and Girl Life pins in [project overview](project-overview.md) and [gameplay integration](gameplay-integration.md). The follow-up review changed the working tree as described next.
 
 ## Follow-up fixes in GLQS 0.39.1

@@ -58,7 +58,9 @@ To move a preset to another character, open Show Export Code and copy each
 numbered part to a text file. In the destination save, open an empty preset
 slot, choose Import into This Slot, and paste the parts in order. Presets do
 not copy story progress, clothing, jobs or debts. Incompatible preset schemas
-are rejected before anything is applied.
+are rejected before anything is applied. Presets saved or exported by GLQS
+0.40.0 still work: their old skill names are converted when you use them. A
+preset GLQS cannot read stays in its slot.
 
 ## Contents
 
@@ -73,6 +75,10 @@ are rejected before anything is applied.
 > Community Version (ECV)**. Make sure Girl Life (ECV) is already installed
 > and working on its own first - GLQS has nothing to load into by
 > itself and cannot be played individually.
+>
+> GLQS 0.41.0 needs **Girl Life 0.9.9.6**. That update renamed most of the
+> values GLQS changes, so for Girl Life 0.9.9.2 use
+> [GLQS 0.40.0](https://github.com/xBandaku/GLQS/releases/tag/v0.40.0) instead.
 
 GLQS is distributed as a single, ready-to-use file, `GLQS.qsp`:
 
@@ -172,10 +178,9 @@ Go to phone Settings > **Mods** tab and click **Update all mods**. Confirm
 the "are you sure" prompt by typing anything into it. This reloads every
 installed mod's code for your current session and should bring GLQS back.
 
-**I got a message like "GLQS.qsp is not a Girl life ECV mod, please contract
+**I got a message like "GLQS.qsp is not a Girl life ECV mod, please contact
 its author for help".**
-(Yes, "contract" - that's the base game's own wording, not a typo introduced
-here.) It means the game couldn't read `GLQS.qsp` as a valid mod. Re-download
+It means the game couldn't read `GLQS.qsp` as a valid mod. Re-download
 the file in case it's corrupted or incomplete, confirm it's named exactly
 `GLQS.qsp` inside your `mod` folder, and confirm you're running Girl Life -
 English Community Version.

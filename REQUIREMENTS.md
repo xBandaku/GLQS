@@ -123,7 +123,7 @@ Only run these three commands when setting up a new reference folder:
 
 ```powershell
 git init reference/nightly
-git -C reference/nightly fetch --depth 1 https://gitlab.com/kevinsmartstfg/girl-life.git 83b164f64224f1ba88fd409469c1a9379ad34f86
+git -C reference/nightly fetch --depth 1 https://gitlab.com/kevinsmartstfg/girl-life.git e979c25c5568b55879b3cbfe74bc769c913c9605
 git -C reference/nightly checkout --detach FETCH_HEAD
 ```
 
@@ -140,9 +140,11 @@ If `reference/nightly` already exists, preserve it and check its commit instead:
 git -C reference/nightly rev-parse HEAD
 ```
 
-The output must be `83b164f64224f1ba88fd409469c1a9379ad34f86`.
-If it differs or the command fails, stop and ask the project maintainer before
-replacing an existing checkout.
+The output must be `e979c25c5568b55879b3cbfe74bc769c913c9605`,
+which is Girl Life 0.9.9.6. A checkout made for GLQS 0.40.0 starts with
+`83b164f6` instead. Update it by running the `fetch` and `checkout` commands
+above again, without `git init`. For any other output, stop and ask the project
+maintainer before replacing an existing checkout.
 
 ## 6. Run the tests
 
@@ -153,7 +155,9 @@ python -m unittest discover -s tests -v
 A complete successful run ends with `OK` and has no skipped tests. `FAILED`
 or `ERROR` means a check failed. `OK (skipped=...)` means some checks did not
 run, often because the reference source or runtime packages are missing.
-Read the skip reason and complete the corresponding setup step.
+Read the skip reason and complete the corresponding setup step. To turn those
+skips into failures, as the automated checks on GitHub do, first run
+`$env:GLQS_REQUIRE_REFERENCE = '1'` in the same PowerShell window.
 
 These tests include static build checks and isolated QSP engine tests. They
 do not replace trying the mod in the full game.

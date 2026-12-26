@@ -20,10 +20,9 @@ if $ARGS[0] = 'profile_data':
 	if glqs_schema_i < arrsize('$glqs_st'):
 		gs 'mod_GLQS_main', 'split_row', $glqs_st[glqs_schema_i]
 		if $glqs_field[1] = 'lvl':
-			glqs_schema_value = dyneval('result = ' + $glqs_field[2] + '_lvl')
-			gs 'mod_GLQS_main', 'profile_add', 'S_' + $glqs_field[2], glqs_schema_value, 100
+			gs 'mod_GLQS_main', 'profile_add', 'S_' + $glqs_field[2], skill_lvl[$glqs_field[2]], 100
 		else
-			gs 'mod_GLQS_main', 'profile_add', 'S_willpowermax', willpowermax, 200, 50
+			gs 'mod_GLQS_main', 'profile_add', 'S_pcs_willpower_max', pcs_willpower_max, 200, 50
 		end
 		glqs_schema_i += 1
 		jump 'glqs_profile_stats'
@@ -87,6 +86,60 @@ if $ARGS[0] = 'profile_clear':
 	killvar 'glqs_parse_value'
 	killvar '$glqs_parse_key'
 	killvar '$glqs_parse_value'
+	killvar '$glqs_old_key'
+end
+
+if $ARGS[0] = 'preset_old_keys':
+	!! Girl Life 0.9.9.6 renamed most skills. Presets captured by GLQS 0.40.0,
+	!! the last version for the older game, carry the names on the left. Only
+	!! names that changed are listed. This is a fixed record of that format, so
+	!! a later game rename changes the right side and never the left.
+	killvar '$glqs_old_key'
+	$glqs_old_key['S_stren'] = 'S_strength'
+	$glqs_old_key['S_agil'] = 'S_agility'
+	$glqs_old_key['S_vital'] = 'S_endurance'
+	$glqs_old_key['S_intel'] = 'S_intelligence'
+	$glqs_old_key['S_react'] = 'S_reaction'
+	$glqs_old_key['S_sprt'] = 'S_spirit'
+	$glqs_old_key['S_chrsm'] = 'S_charisma'
+	$glqs_old_key['S_prcptn'] = 'S_perception'
+	$glqs_old_key['S_magik'] = 'S_magic'
+	$glqs_old_key['S_inhib'] = 'S_inhibition'
+	$glqs_old_key['S_willpowermax'] = 'S_pcs_willpower_max'
+	$glqs_old_key['S_splcstng'] = 'S_spell_casting'
+	$glqs_old_key['S_humint'] = 'S_people_skills'
+	$glqs_old_key['S_persuas'] = 'S_persuasion'
+	$glqs_old_key['S_observ'] = 'S_observation'
+	$glqs_old_key['S_jab'] = 'S_jabs'
+	$glqs_old_key['S_punch'] = 'S_power_strikes'
+	$glqs_old_key['S_kick'] = 'S_kicks'
+	$glqs_old_key['S_def'] = 'S_defense'
+	$glqs_old_key['S_shoot'] = 'S_shooting'
+	$glqs_old_key['S_run'] = 'S_running'
+	$glqs_old_key['S_vball'] = 'S_volleyball'
+	$glqs_old_key['S_ftbll'] = 'S_football'
+	$glqs_old_key['S_bkbll'] = 'S_basketball'
+	$glqs_old_key['S_wrstlng'] = 'S_wrestling'
+	$glqs_old_key['S_icesktng'] = 'S_ice_skating'
+	$glqs_old_key['S_makupskl'] = 'S_makeup'
+	$glqs_old_key['S_danc'] = 'S_dance'
+	$glqs_old_key['S_dancero'] = 'S_erotic_dance'
+	$glqs_old_key['S_dancpol'] = 'S_pole_dance'
+	$glqs_old_key['S_cheer'] = 'S_cheerleading'
+	$glqs_old_key['S_vokal'] = 'S_singing'
+	$glqs_old_key['S_songwrit'] = 'S_songwriting'
+	$glqs_old_key['S_instrmusic'] = 'S_instrumental_music'
+	$glqs_old_key['S_photoskl'] = 'S_photography'
+	$glqs_old_key['S_artskls'] = 'S_art'
+	$glqs_old_key['S_perform'] = 'S_performance'
+	$glqs_old_key['S_musicprod'] = 'S_music_production'
+	$glqs_old_key['S_compskl'] = 'S_computer_skill'
+	$glqs_old_key['S_comphckng'] = 'S_computer_hacking'
+	$glqs_old_key['S_hndiwrk'] = 'S_handiwork'
+	$glqs_old_key['S_sewng'] = 'S_sewing'
+	$glqs_old_key['S_servng'] = 'S_serving'
+	$glqs_old_key['S_medcn'] = 'S_medicine'
+	$glqs_old_key['S_mdlng'] = 'S_modeling'
 end
 
 if $ARGS[0] = 'preset_capture':
@@ -111,6 +164,7 @@ if $ARGS[0] = 'preset_parse':
 	gs 'mod_GLQS_main', 'profile_data'
 	killvar 'glqs_profile_loaded'
 	killvar 'glqs_profile_seen'
+	gs 'mod_GLQS_main', 'preset_old_keys'
 	gs 'mod_GLQS_main', 'split_row', $replace($ARGS[1], '=', '|')
 	if $glqs_field[0] <> 'GLQS1': exit
 	if arrsize('$glqs_field') <> 1 + 2 * arrsize('$glqs_profile_keys'): exit
@@ -118,6 +172,7 @@ if $ARGS[0] = 'preset_parse':
 	:glqs_preset_parse_loop
 	if glqs_parse_i < arrsize('$glqs_field'):
 		$glqs_parse_key = $glqs_field[glqs_parse_i]
+		if $glqs_old_key[$glqs_parse_key] <> '': $glqs_parse_key = $glqs_old_key[$glqs_parse_key]
 		$glqs_parse_value = $glqs_field[glqs_parse_i + 1]
 		if arrpos('$glqs_profile_keys', $glqs_parse_key) < 0: exit
 		if glqs_profile_seen[$glqs_parse_key]: exit
@@ -209,7 +264,7 @@ if $ARGS[0] = 'preset_export':
 	gs 'mod_GLQS_main', 'preset_parse', $glqs_preset_codes[glqs_preset_slot]
 	if glqs_preset_valid = 0:
 		gs 'mod_GLQS_main', 'profile_clear'
-		msg 'This preset uses a different schema. Capture or import it again.'
+		msg 'This preset cannot be read by this version of GLQS. It was kept unchanged.'
 		gt 'mod_GLQS_main', 'preset_detail', glqs_preset_slot
 	end
 	!! Compact values carry a schema signature so reordered metadata cannot
@@ -293,7 +348,11 @@ if $ARGS[0] = 'preset_unpack':
 	glqs_preset_valid = 0
 	gs 'mod_GLQS_main', 'profile_data'
 	gs 'mod_GLQS_main', 'split_row', $replace($ARGS[1], ';', '|')
-	if $glqs_field[0] <> 'GLQSC1' or $glqs_field[1] <> $glqs_profile_signature: exit
+	if $glqs_field[0] <> 'GLQSC1': exit
+	!! 0.40.0 exports list the same fields in the same order under the older
+	!! skill names, so their values line up by position. The export fixture in
+	!! tests/ fails if a table reorder ever breaks that.
+	if $glqs_field[1] <> $glqs_profile_signature and $glqs_field[1] <> 'f496ba42c4821266': exit
 	if arrsize('$glqs_field') <> 2 + arrsize('$glqs_profile_keys'): exit
 	$glqs_unpack_code = 'GLQS1'
 	glqs_unpack_i = 0
@@ -320,7 +379,7 @@ end
 if $ARGS[0] = 'preset_apply':
 	gs 'mod_GLQS_main', 'preset_parse', $ARGS[1]
 	if glqs_preset_valid = 0:
-		msg 'Preset data is invalid or uses a different GLQS schema. Nothing was applied.'
+		msg 'Preset data is invalid or uses a different GLQS schema. Nothing was applied and the preset was kept.'
 		gs 'mod_GLQS_main', 'profile_clear'
 		exit
 	end
@@ -336,7 +395,7 @@ if $ARGS[0] = 'preset_apply':
 		$glqs_apply_group = $mid($glqs_apply_key, 1, 1)
 		$glqs_apply_name = $mid($glqs_apply_key, 3)
 		if $glqs_apply_group = 'S' and glqs_preset_stats:
-			gs 'mod_GLQS_main', 'stat_set', $iif($glqs_apply_name = 'willpowermax', 'cap', 'lvl'), $glqs_apply_name, glqs_profile_loaded[$glqs_apply_key]
+			gs 'mod_GLQS_main', 'stat_set', $iif($glqs_apply_name = 'pcs_willpower_max', 'cap', 'lvl'), $glqs_apply_name, glqs_profile_loaded[$glqs_apply_key]
 		elseif $glqs_apply_group = 'I' and glqs_preset_inventory:
 			mc_inventory[$glqs_apply_name] = glqs_profile_loaded[$glqs_apply_key]
 		elseif $glqs_apply_group = 'T' and glqs_preset_cheats:

@@ -54,10 +54,8 @@ if $ARGS[0] = 'grades':
 			!! Deliberately not attempting to instant-pass semester-by-semester
 			!! grades - each semesters classes are created by the real
 			!! enroll_* gosub with grade formulas that reference the prior
-			!! semesters grade (uni_admin.qsrc), and $university[semester_passed]
-			!! vs semeter_passed] is a base-game variable-name typo pair used
-			!! inconsistently between files - not confidently safe to drive by
-			!! hand. Jumping straight to the diploma flag skips that
+			!! semesters grade (uni_admin.qsrc) - not confidently safe to drive
+			!! by hand. Jumping straight to the diploma flag skips that
 			!! entirely instead of risking a half-consistent semester state.
 			university['diploma'] = 1
 			gt 'mod_GLQS_main', 'grades'

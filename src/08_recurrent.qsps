@@ -60,13 +60,13 @@ if $ARGS[0] = 'recurrent':
 	$glqs_tbl2 += '<tr><td>Clothing archetypes (normal game behavior)</td><td><a href="exec: gs ''cheatmenu_din'', ''BimboCloth'' & gt ''mod_GLQS_main'', ''recurrent''"><<$iif(cheatVars[''bimbo''], ''Disabled'', ''Enabled'')>></a></td></tr>'
 	$glqs_tbl2 += '<tr><td>Periods and pregnancies</td><td><a href="exec: gs ''cheatmenu_din'', ''slutshot'' & gt ''mod_GLQS_main'', ''recurrent''"><<$iif(cheatVars[''no_periods''], ''Disabled'', ''Enabled'')>></a></td></tr>'
 	!! Impregnation only matters while periods are enabled - conception in
-	!! femcyc.qsrc runs off the ovulate flag, which is only ever set during
-	!! the normal cycle (cyc1 -> cyc2 transition); slutshot pins cycle at 6
-	!! when periods are disabled, so that transition never happens and
-	!! ovulate never gets set, making this toggle a silent no-op in that
-	!! state. The base games own cheat menu hides this row for the same
-	!! reason (cheatmenu_din.qsrc, permanent handler) - mirrored here rather
-	!! than showing a control that looks live but does nothing.
+	!! femcyc.qsrc runs off cycle[ovulation_left], which is only ever set during
+	!! the normal cycle (cyc1 -> cyc2 transition); slutshot pins
+	!! fertility_cycle at 6 when periods are disabled, so that transition
+	!! never happens and ovulation_left never gets set, making this toggle a
+	!! silent no-op in that state. The base games own cheat menu hides this row
+	!! for the same reason (cheatmenu_din.qsrc, permanent handler) - mirrored
+	!! here rather than showing a control that looks live but does nothing.
 	if cheatVars['no_periods'] = 0:
 		$glqs_tbl2 += '<tr><td>&nbsp;&nbsp;Impregnation</td><td><a href="exec: cheatVars[''no_pregnancy''] = iif(cheatVars[''no_pregnancy''], 0, 1) & gt ''mod_GLQS_main'', ''recurrent''"><<$iif(cheatVars[''no_pregnancy''], ''Disabled'', ''Enabled'')>></a></td></tr>'
 	end

@@ -17,7 +17,7 @@ if $ARGS[0] = 'stats_menu':
 			$glqs_sm_prevgrp = $glqs_field[0]
 		end
 		if $glqs_field[1] = 'lvl':
-			glqs_sm_val = dyneval('result = <<$glqs_field[2]>>_lvl')
+			glqs_sm_val = skill_lvl[$glqs_field[2]]
 		else
 			glqs_sm_val = dyneval('result = <<$glqs_field[2]>>')
 		end
@@ -60,14 +60,14 @@ end
 
 if $ARGS[0] = 'stat_set':
 	if $ARGS[1] = 'lvl': gs 'shortgs', 'setStat', $ARGS[2], ARGS[3]
-	if $ARGS[1] = 'cap': willpowermax = ARGS[3]
+	if $ARGS[1] = 'cap': pcs_willpower_max = ARGS[3]
 end
 
 
 if $ARGS[0] = 'stats':
-	!! Max All. No direct pcs_vball_block/rec/serve/set/spike writes here -
-	!! those five are derived stats, recomputed from vball_lvl plus attributes
-	!! by stat_sklattrib_lvlset on every single gs stat call, so writing them
+	!! Max All. No direct writes to the block/rec/serve/set/spike
+	!! volleyball skills here - those five are derived, recomputed from the
+	!! volleyball level plus attributes by stat_sklattrib_lvlset on every single gs stat call, so writing them
 	!! directly is overwritten immediately. Height and archetype effects also
 	!! affect the derived values, so maxed inputs do not guarantee 100.
 	gs 'mod_GLQS_main', 'stats_data'

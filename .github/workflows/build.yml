@@ -18,6 +18,9 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # A missing reference or engine fails the job instead of skipping checks.
+      GLQS_REQUIRE_REFERENCE: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -29,7 +32,7 @@ jobs:
       - name: Fetch pinned game reference
         run: |
           git init reference/nightly
-          git -C reference/nightly fetch --depth 1 https://gitlab.com/kevinsmartstfg/girl-life.git 83b164f64224f1ba88fd409469c1a9379ad34f86
+          git -C reference/nightly fetch --depth 1 https://gitlab.com/kevinsmartstfg/girl-life.git e979c25c5568b55879b3cbfe74bc769c913c9605
           git -C reference/nightly checkout --detach FETCH_HEAD
       - run: npm install --prefix build/tooling @qsp/converters@1.0.1 @qsp/wasm-engine@1.6.1 --no-audit --no-fund
       - run: python -m unittest discover -s tests -v

@@ -6,16 +6,16 @@ if $ARGS[0] = 'health_menu':
 	*nl
 	$glqs_tbl = ''
 	$glqs_tbl += '<table width="80%" cellpadding=4>'
-	$glqs_tbl += '<tr><td>Health</td><td><<pcs_health>> / <<healthmax>></td></tr>'
-	$glqs_tbl += '<tr><td>Stamina</td><td><<pcs_stam>> / <<stammax>></td></tr>'
-	$glqs_tbl += '<tr><td>Willpower</td><td><<pcs_willpwr>> / <<willpowermax>></td></tr>'
+	$glqs_tbl += '<tr><td>Health</td><td><<pcs_health>> / <<pcs_health_max>></td></tr>'
+	$glqs_tbl += '<tr><td>Stamina</td><td><<pcs_stamina>> / <<pcs_stamina_max>></td></tr>'
+	$glqs_tbl += '<tr><td>Willpower</td><td><<pcs_willpower>> / <<pcs_willpower_max>></td></tr>'
 	$glqs_tbl += '<tr><td>Mana</td><td><<pcs_mana>></td></tr>'
 	$glqs_tbl += '<tr><td>Sleep</td><td><<pcs_sleep>></td></tr>'
 	$glqs_tbl += '<tr><td>Mood</td><td><<pcs_mood>></td></tr>'
-	$glqs_tbl += '<tr><td>Hunger</td><td><<pcs_energy>></td></tr>'
-	$glqs_tbl += '<tr><td>Hydration</td><td><<pcs_hydra>></td></tr>'
+	$glqs_tbl += '<tr><td>Hunger</td><td><<pcs_food>></td></tr>'
+	$glqs_tbl += '<tr><td>Hydration</td><td><<pcs_water>></td></tr>'
 	$glqs_tbl += '<tr><td>Faith</td><td><<pcs_faith>></td></tr>'
-	$glqs_tbl += '<tr><td>Pregnant</td><td><<$iif(preg > 0, ''Yes'', ''No'')>></td></tr>'
+	$glqs_tbl += '<tr><td>Pregnant</td><td><<$iif(pregnancy[''status''] > 0, ''Yes'', ''No'')>></td></tr>'
 	$glqs_tbl += '</table>'
 	$glqs_tbl
 	killvar '$glqs_tbl'
@@ -26,7 +26,7 @@ if $ARGS[0] = 'health_menu':
 		gt 'mod_GLQS_main', 'health_menu'
 	end
 
-	if preg = 0:
+	if pregnancy['status'] = 0:
 		act 'Force Pregnancy':
 			!! Reuses the base games own cheat handler rather than
 			!! reimplementing it - it spawns a throwaway donor NPC internally
@@ -48,14 +48,14 @@ if $ARGS[0] = 'health_menu':
 end
 
 if $ARGS[0] = 'health_restore':
-	pcs_health = healthmax
-	pcs_stam = stammax
-	pcs_willpwr = willpowermax
-	pcs_mana = manamax
+	pcs_health = pcs_health_max
+	pcs_stamina = pcs_stamina_max
+	pcs_willpower = pcs_willpower_max
+	pcs_mana = pcs_mana_max
 	pcs_sleep = 100
 	pcs_mood = 100
-	pcs_energy = 100
-	pcs_hydra = 200
+	pcs_food = 100
+	pcs_water = 200
 	pcs_faith = 100
 	vgape = 0
 	agape = 0
