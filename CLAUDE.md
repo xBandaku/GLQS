@@ -50,7 +50,7 @@ compiler and runtime test installation.
   a full run of the real source tree through `validate_assembled()` and
   `run_lints()`.
 - To enable the runtime tests locally, keep the pinned reference present and
-  run `npm install --prefix build/tooling @qsp/converters@1.0.1 @qsp/wasm-engine@1.6.1 --no-audit --no-fund`.
+  run `npm ci --prefix build/tooling --include=dev --no-audit --no-fund`.
   The same unittest command then runs them through Node. They report a skip when
   Node, either package or the required upstream files are absent. CI installs the
   packages, fetches the pinned reference and sets `GLQS_REQUIRE_REFERENCE=1`,

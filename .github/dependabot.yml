@@ -7,3 +7,10 @@ updates:
     groups:
       actions:
         patterns: ['*']
+  - package-ecosystem: npm
+    directory: /build/tooling
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
