@@ -6,8 +6,8 @@
   },
   "devDependencies": {
     "@qsp/cli": "1.0.5",
-    "@qsp/converters": "1.0.1",
-    "@qsp/wasm-engine": "1.6.1"
+    "@qsp/converters": "2.0.0",
+    "@qsp/wasm-engine": "3.0.0"
   },
   "overrides": {
     "glob": "^15.0.20",
