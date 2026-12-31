@@ -1,7 +1,9 @@
 # mod_GLQS_readme
 *clr
 cla
-'<b>Version 0.41.1 - Current</b>'
+'<b>Version 0.41.2 - Current</b>'
+'- Fixed: Character presets read an omitted or unset profile value as 0 when saving, capturing or exporting a preset. On newer QSP engines an unset value could otherwise be stored or exported as undefined.'
+'<b>Version 0.41.1</b>'
 '- Fixed: Grant Unlimited Phone Plans lasts even if an earlier mobile or calls plan was halted for a declined payment. The game used to cancel the new plan at its next nightly check.'
 '- Fixed: Clear Arrest Record is offered whenever there is something to clear, including when only bookings, court letters or hearings are pending. It now also clears public indecency bookings.'
 '- Fixed: Clear Addiction Levels also ends nicotine addiction. It used to reset only the craving, which came back within hours.'
