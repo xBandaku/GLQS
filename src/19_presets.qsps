@@ -1,8 +1,9 @@
 if $ARGS[0] = 'profile_add':
 	$glqs_profile_keys[] = $ARGS[1]
-	glqs_profile_now[$ARGS[1]] = max(ARGS[4], min(ARGS[3], ARGS[2]))
-	glqs_profile_max[$ARGS[1]] = ARGS[3]
-	glqs_profile_min[$ARGS[1]] = ARGS[4]
+	!! QSP 5.9.6 leaves an omitted or unset argument undefined. # reads it as 0.
+	glqs_profile_now[$ARGS[1]] = max(#ARGS[4], min(#ARGS[3], #ARGS[2]))
+	glqs_profile_max[$ARGS[1]] = #ARGS[3]
+	glqs_profile_min[$ARGS[1]] = #ARGS[4]
 	$glqs_profile_handler[$ARGS[1]] = $ARGS[5]
 end
 
@@ -150,7 +151,7 @@ if $ARGS[0] = 'preset_capture':
 	:glqs_preset_capture_loop
 	if glqs_capture_i < arrsize('$glqs_profile_keys'):
 		$glqs_capture_key = $glqs_profile_keys[glqs_capture_i]
-		$glqs_preset_export += '|' + $glqs_capture_key + '=' + glqs_profile_now[$glqs_capture_key]
+		$glqs_preset_export += '|' + $glqs_capture_key + '=' + #glqs_profile_now[$glqs_capture_key]
 		glqs_capture_i += 1
 		jump 'glqs_preset_capture_loop'
 	end
@@ -273,7 +274,7 @@ if $ARGS[0] = 'preset_export':
 	glqs_export_i = 0
 	:glqs_export_values_loop
 	if glqs_export_i < arrsize('$glqs_profile_keys'):
-		$glqs_export_body += ';' + glqs_profile_loaded[$glqs_profile_keys[glqs_export_i]]
+		$glqs_export_body += ';' + #glqs_profile_loaded[$glqs_profile_keys[glqs_export_i]]
 		glqs_export_i += 1
 		jump 'glqs_export_values_loop'
 	end
