@@ -19,9 +19,9 @@ required.
 
 This guide covers everything a player needs: getting the mod, installing it,
 and turning it on in-game. (Developers who want to build GLQS from
-source instead of downloading it should see [`CLAUDE.md`](CLAUDE.md) and the
-[technical research](research/qsp-technical-reference/README.md) - not
-needed for normal play.)
+source instead should see [REQUIREMENTS.md](REQUIREMENTS.md),
+[`CLAUDE.md`](CLAUDE.md) and the
+[technical research](research/qsp-technical-reference/README.md).)
 
 ## What's in the Menu
 
@@ -47,6 +47,7 @@ and bank grants, and Skills & Attributes has a Set Value link for each stat.
 The clothing picker can show All, Owned or Unowned items. Give Missing is
 available for the shown items, one store or every store. It preserves clothes
 you already own, including their condition, fit and storage location.
+The picker can also sort and filter items, as the game's shops do.
 
 Use Manage Favorites on the Index to pin common cheats there. Favorites are
 stored in the save. Character Presets captures stats, consumables, available
@@ -62,12 +63,16 @@ are rejected before anything is applied. Presets saved or exported by GLQS
 0.40.0 still work: their old skill names are converted when you use them. A
 preset GLQS cannot read stays in its slot.
 
+GLQS [v0.41.2](https://github.com/xBandaku/GLQS/releases/tag/v0.41.2) treats an
+unset profile value as 0 when saving, capturing or exporting a preset.
+
 ## Contents
 
 - [1. How to Get the Mod](#1-how-to-get-the-mod)
 - [2. How to Install the Mod](#2-how-to-install-the-mod)
 - [3. How to Enable the Mod In-Game](#3-how-to-enable-the-mod-in-game)
 - [Troubleshooting / FAQ](#troubleshooting--faq)
+- [Building from source](#building-from-source)
 
 ## 1. How to Get the Mod
 
@@ -82,21 +87,14 @@ preset GLQS cannot read stays in its slot.
 
 GLQS is distributed as a single, ready-to-use file, `GLQS.qsp`:
 
-1. Go to the **[GLQS Releases page](https://github.com/xBandaku/GLQS/releases/latest)**.
-2. The release at the top is always the newest version.
-3. Under **Assets**, download **`GLQS.qsp`**.
-   - The page will also list "Source code (zip)" and "Source code (tar.gz)" -
-     ignore those. They're just a snapshot of the raw project source for
-     developers and won't work as a mod on their own. You only need
-     `GLQS.qsp`.
-4. Save it somewhere you'll remember (e.g. your Downloads folder) - you'll
-   move it in the next step.
+1. Download **[`GLQS.qsp`](https://github.com/xBandaku/GLQS/releases/download/v0.41.2/GLQS.qsp)**
+   from [v0.41.2](https://github.com/xBandaku/GLQS/releases/tag/v0.41.2), or get
+   the `GLQS.qsp` asset from the [latest release](https://github.com/xBandaku/GLQS/releases/latest).
+2. Ignore the "Source code (zip)" and "Source code (tar.gz)" downloads. They
+   are the project source for developers and won't work as a mod on their own.
 
 There's nothing to unzip, install, or run - `GLQS.qsp` is the finished mod
-file itself.
-
-*Prefer to build it yourself from source instead? See the Build section in
-[`CLAUDE.md`](CLAUDE.md).*
+file itself. To build it yourself, see [Building from source](#building-from-source).
 
 ## 2. How to Install the Mod
 
@@ -112,7 +110,7 @@ the entire install - the next section switches it on inside the game.
 ## 3. How to Enable the Mod In-Game
 
 Putting the file in the `mod` folder makes it available, but Girl Life won't
-actually use it until you register it once from inside the game:
+use it until you register it once from inside the game:
 
 1. Open Girl Life and get to the **Mods** screen, either:
    - from the very first title screen (before loading or starting a save),
@@ -130,7 +128,7 @@ actually use it until you register it once from inside the game:
 
 > **About the version number shown:** the Mods list displays version numbers
 > in the base game's own major.minor "fix" patch format - so, for example,
-> GLQS version 0.34.4 shows up as **"0.34 fix 4"**. It's the same version,
+> GLQS version 0.41.2 shows up as **"0.41 fix 2"**. It's the same version,
 > not a mismatch.
 
 <!-- -->
@@ -150,9 +148,6 @@ uni dorm room, or the therapist's hotel room. It intentionally does not
 appear anywhere else, including while your character is still being created
 or during the game's own scripted story or sex scenes (even ones set in your
 bedroom).
-
-That's expected behavior, not a bug - it just keeps the link out of the way
-everywhere except the one place you'd naturally check it.
 
 You can also open GLQS from anywhere, two ways:
 
@@ -195,8 +190,22 @@ Check the [Releases page](https://github.com/xBandaku/GLQS/releases) on
 GitHub for the full changelog, or, in-game, click the small info icon next to
 GLQS's entry in your installed mods list.
 
-For development setup, dependency installation and validation commands, see
-[REQUIREMENTS.md](REQUIREMENTS.md).
+## Building from source
+
+Install Python 3.12 or 3.13, Node.js 24 and Git, and fetch the pinned Girl Life
+reference as described in [REQUIREMENTS.md](REQUIREMENTS.md). Then, from the
+repository root:
+
+```sh
+npm ci --prefix build/tooling --include=dev --no-audit --no-fund
+python -m unittest discover -s tests -v
+python build.py
+```
+
+The compiler in `build/tooling/node_modules/.bin` must be on your `PATH` when
+running the build; [REQUIREMENTS.md](REQUIREMENTS.md) gives the Windows, Linux
+and macOS commands. The build writes `build/GLQS.qsp`, which you install the
+same way as the downloaded file. CI uses Python 3.13 and Node.js 24.
 
 ## License
 
